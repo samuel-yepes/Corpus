@@ -1,0 +1,42 @@
+/* Cuerpo 3D de la demo */
+.zona-cuerpo .cuerpo3d { position: absolute; inset: 0; }
+.cuerpo3d canvas { touch-action: none; transition: filter 0.6s; }
+.cuerpo3d.inflamado canvas { filter: drop-shadow(0 0 14px rgba(225, 29, 72, 0.45)) saturate(1.12); }
+.cuerpo3d.durmiendo canvas { filter: saturate(0.45) brightness(0.93) hue-rotate(-12deg); }
+.cargando3d { padding: 10px 16px; border-radius: 99px; background: #fff; color: var(--suave, #64748b);
+  font-size: 13px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08); white-space: nowrap; }
+
+/* etiquetas de los órganos */
+.etiqueta3d { display: inline-flex; align-items: center; gap: 7px; transform: translateY(-50%); white-space: nowrap;
+  padding: 5px 14px 5px 7px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.94); cursor: pointer;
+  font: 600 13px/1 'Space Grotesk', system-ui, sans-serif; color: #0f172a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1); transition: box-shadow 0.2s, color 0.2s, background 0.2s; }
+.etiqueta3d.izq { transform: translate(-100%, -50%); flex-direction: row-reverse; padding: 5px 7px 5px 14px; }
+.etiqueta3d img { width: 24px; height: 24px; object-fit: contain; }
+.etiqueta3d svg { color: #2563eb; margin: 0 4px; }
+.etiqueta3d i { width: 7px; height: 7px; border-radius: 50%; background: #2563eb; }
+.etiqueta3d:hover { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25), 0 6px 18px rgba(15, 23, 42, 0.12); }
+.etiqueta3d.trabajando { color: #1d4ed8; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35), 0 6px 18px rgba(30, 64, 175, 0.2); }
+.etiqueta3d.alerta { color: #e11d48; background: #fff1f3; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.35); }
+.etiqueta3d.alerta i { background: #e11d48; }
+.etiqueta3d.apagado { opacity: 0.5; text-decoration: line-through; }
+
+/* el texto del dato viaja con la gota */
+.gota3d { transform: translateY(-100%); white-space: nowrap; padding: 5px 11px; border-radius: 10px 10px 10px 2px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; font: 500 12px/1.3 'Space Grotesk', system-ui, sans-serif;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3); }
+.gota3d.e-toxica { background: linear-gradient(135deg, #e11d48, #be123c); box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35); }
+.gota3d.e-sospechosa { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+.gota3d.e-ruido { background: linear-gradient(135deg, #94a3b8, #64748b); }
+
+/* la decisión de cada órgano, junto a él */
+.veredicto3d { width: max-content; max-width: 270px; transform: translateX(-12px); padding: 8px 12px 9px; border-radius: 12px;
+  border: 1px solid #bbf7d0; background: #f0fdf4; color: #0f172a; font: 500 12.5px/1.35 'Space Grotesk', system-ui, sans-serif;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14); }
+.veredicto3d b { display: block; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #16a34a; margin-bottom: 2px; }
+.veredicto3d.r-bloqueo { border-color: #fda4b5; background: #fff1f3; }
+.veredicto3d.r-bloqueo b { color: #e11d48; }
+.veredicto3d.r-alerta { border-color: #fdba74; background: #fff7ed; }
+.veredicto3d.r-alerta b { color: #ea580c; }
+.veredicto3d.r-info, .veredicto3d.r-apagado { border-color: #e2e8f0; background: #fff; }
+.veredicto3d.r-info b, .veredicto3d.r-apagado b { color: #64748b; }

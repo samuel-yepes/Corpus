@@ -10,14 +10,16 @@ import Benchmark from './ui/Benchmark'
 import VistaDatos from './ui/VistaDatos'
 import { useStore } from './store'
 import CuerpoImagen from './ui/CuerpoImagen'
+import Cuerpo3D from './ui/Cuerpo3D'
 import Sidebar from './ui/Sidebar'
 import { Cabecera, DatoClave, MemoriaCard, QuePasa, RecorridoMini } from './ui/PanelesDemo'
 import './demo2.css'
 import './inicio.css'
 import Inicio from './ui/Inicio'
 
-// Cuerpo ilustrado en capas por defecto; el cuerpo 3D anterior sigue disponible con ?3d
+// Cuerpo 3D de Blender por defecto; ?2d muestra el cuerpo ilustrado en capas y ?3d el cuerpo procedural antiguo
 const USAR_3D = new URLSearchParams(location.search).has('3d')
+const USAR_2D = new URLSearchParams(location.search).has('2d')
 
 // La base de datos se muestra aparte, en su propia pestaña del navegador: http://localhost:8000/#datos
 function useRuta() {
@@ -57,7 +59,7 @@ export default function App() {
             <div className="escenario-demo">
               <main className="zona-cuerpo">
                 <div className="halo" />
-                {!USAR_3D && <CuerpoImagen />}
+                {!USAR_3D && (USAR_2D ? <CuerpoImagen /> : <Cuerpo3D />)}
                 <DatoClave />
                 <Ficha />
               </main>

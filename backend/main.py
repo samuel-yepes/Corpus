@@ -18,14 +18,14 @@ from pydantic import BaseModel, Field
 from app import config, escenarios
 from app.benchmark import ejecutar_benchmark
 from app.llm import LLM
-from app.memoria.almacen import Almacen
+from app.memoria.repositorio import crear_repositorio
 from app.organismo import Organismo
 from app.sangre import Bus
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
 bus = Bus()
-almacen = Almacen(config.DB_PATH)
+almacen = crear_repositorio()
 organismo = Organismo(almacen, LLM(), bus)
 bus.al_registrar = lambda e: almacen.registrar_evento(e["ts"], e.get("organo", ""), e.get("nivel", ""), e.get("texto", ""))
 _tareas: set[asyncio.Task] = set()
@@ -45,7 +45,13 @@ async def ciclo_de_vida(_: FastAPI):
 
 
 app = FastAPI(title="Organismo · Memoria viva para agentes de IA", lifespan=ciclo_de_vida)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGENES, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.get("/api/salud")
+async def salud():
+    """Comprobación de vida para el despliegue (Docker, Hugging Face Spaces...)."""
+    return {"ok": True, "llm": organismo.llm.modo, "recuerdos": len(almacen.recuerdos)}
 
 
 class Mensaje(BaseModel):

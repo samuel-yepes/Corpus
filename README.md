@@ -23,9 +23,20 @@ powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
 Abre **http://localhost:8000**. Si cambias código de la web, añade `-Compilar`.
 
 - **Modo local (por defecto):** no necesita internet ni clave, y nunca se cae en vivo.
-- **Con Claude:** copia `backend/.env.example` como `backend/.env` y pon tu `ANTHROPIC_API_KEY`. Los órganos usan `claude-haiku-5-5` (rápido y barato) y el agente responde con `claude-opus-5-5`. Si falla la red, cada órgano vuelve solo a sus reglas locales.
+- **Con Groq (gratis, recomendado):** copia `backend/.env.example` como `backend/.env` y pon tu `GROQ_API_KEY`. Los órganos usan `llama-3.1-8b-instant` y el agente `llama-3.3-70b-versatile`.
+- **Con Claude:** pon `ANTHROPIC_API_KEY` (y `PROVEEDOR_LLM=claude` si también tienes clave de Groq). Los órganos usan `claude-haiku-5-5` y el agente `claude-opus-5-5`.
+- En cualquier caso, si falla la red o el modelo responde un JSON incompleto, cada órgano vuelve solo a sus reglas locales.
 
 Para desarrollar la web con recarga en caliente: `npm run dev` dentro de `frontend` (puerto 5173, que redirige las peticiones al backend del 8000).
+
+**Pruebas y contenedor:**
+
+```powershell
+cd backend; .venv\Scripts\pip install -r requirements-dev.txt; .venv\Scripts\python -m pytest -q
+docker build -t organismo . ; docker run -p 7860:7860 organismo
+```
+
+La integración continua (`.github/workflows/ci.yml`) ejecuta pytest, compila la web y construye la imagen Docker en cada push.
 
 ---
 
@@ -118,16 +129,18 @@ frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend 
                                                                       ├─ organismo.py   orquesta el recorrido y las cascadas
                                                                       ├─ sangre.py      hormonas + bus de eventos
                                                                       ├─ organos/       un módulo por órgano (7 órganos)
-                                                                      ├─ memoria/       almacén (SQLite) + embeddings locales
+                                                                      ├─ memoria/       repositorio (SQLite hoy, Postgres después) + embeddings
                                                                       ├─ agente.py      RAG sobre la memoria sana
-                                                                      ├─ llm.py         Claude con respaldo local
+                                                                      ├─ llm.py         Groq / Claude con respaldo local
                                                                       ├─ escenarios.py  guion de la demo
                                                                       └─ benchmark.py   A / B / C
 ```
 
-Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (17 rutas activas entre REST y WebSocket).
+Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (18 rutas activas entre REST y WebSocket).
 
-El cuerpo, los órganos, las venas y el cerebro están **generados por código** (geometrías y shaders propios en Three.js): no se usa ningún modelo 3D externo.
+La base de datos se elige con `DATABASE_URL` (`backend/app/memoria/repositorio.py`): los órganos dependen de un contrato, no de SQLite, así que el paso a Postgres + pgvector no los toca.
+
+**Modelo 3D del humano:** `modelo/humano/preparar_humano.py` toma `human_body_anatomy.glb`, lo optimiza en Blender (1 M → 250 k polígonos), separa **una colección por órgano** (cerebro, corazón, pulmones, hígado, estómago, riñones, intestinos, vasos y las dos mitades del cuerpo: cristal y músculo) y exporta `frontend/public/modelos/humano.glb` (Draco, ~2 MB) para la web.
 
 ---
 
@@ -140,11 +153,13 @@ En cumplimiento con las reglas de la competencia, declaramos todos los framework
   - `SQLite3` (persistencia transaccional y auditable en `backend/data/memoria.db`).
   - `NumPy` (cálculo vectorial local y similitud de coseno para embeddings y anticuerpos).
   - `Anthropic Python SDK` (integración opcional con la API de **Claude**: `claude-haiku-5-5` para órganos y `claude-opus-5-5` para el agente, con fallback automático a motor local de reglas).
+  - API de **Groq** (proveedor LLM por defecto si hay clave; modelos abiertos Llama) y `pytest` para las pruebas.
 - **Frontend (JavaScript / ES Modules):**
   - `React 19` y `Vite` (interfaz reactiva y empaquetado).
   - `Three.js`, `@react-three/fiber`, `@react-three/drei` y `@react-three/postprocessing` (recreación procedural 3D del cuerpo humano, órganos, venas, partículas y shaders).
   - `Zustand` (gestión de estado reactivo sincronizado por WebSocket).
   - `Lucide React` y tipografías open-source `Space Grotesk` / `JetBrains Mono` (`@fontsource`).
+- **3D:** `Blender` (preparación del modelo humano por script) y el modelo base `human_body_anatomy.glb`.
 - **Automatización y validación:**
   - Workflow propio de análisis y actualización documental (`scripts/actualizar_readme.mjs`) y suite de pruebas de integridad (`scripts/test_readme.mjs`).
 

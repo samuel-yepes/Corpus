@@ -1,0 +1,427 @@
+// Cuerpo humano 3D (modelo de Blender con la luz horneada: modelo/humano/hornear_humano.py).
+// Cada órgano es una malla con nombre; aquí se iluminan, se recorren y se etiquetan en vivo.
+// Como la luz ya está horneada en la textura, se usa MeshBasicMaterial: se ve tal cual lo
+// calculó Cycles, nítido y sin coste de luces en tiempo real.
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Html, Line, OrbitControls, QuadraticBezierLine, useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import { MessageCircle, ShieldCheck } from 'lucide-react'
+import { ahora, useStore } from '../store'
+import CuerpoImagen from './CuerpoImagen'
+import './cuerpo3d.css'
+
+const MODELO = '/modelos/humano.glb'
+const DRACO = '/draco/'
+
+// órgano del backend → malla del modelo
+const MALLA = { cerebro: 'Cerebro', corazon: 'Corazon', higado: 'Higado', estomago: 'Estomago', rinones: 'Rinones' }
+// (Pulmones, Intestinos y Vasos también son mallas propias, pero solo decorativas)
+const NOMBRE = { cerebro: 'Cerebro', boca: 'Boca', ganglios: 'Ganglios', corazon: 'Corazón', higado: 'Hígado', estomago: 'Estómago', rinones: 'Riñones' }
+const ORDEN = ['boca', 'estomago', 'higado', 'ganglios', 'rinones', 'corazon', 'cerebro']
+// lado de la etiqueta (-1 izquierda, 1 derecha) y altura (y) donde se coloca
+const ETIQUETAS = { cerebro: -1, boca: 1, ganglios: 1, corazon: 1, higado: -1, estomago: 1, rinones: -1 }
+const X_ETIQUETA = 0.5
+
+// Puntos fijos (los de los órganos con malla se calculan del propio modelo)
+const FIJOS = {
+  boca: [0, 0.795, 0.125],
+  ganglios: [0.175, 0.57, 0.07],
+  desecho: [0, -0.1, 0.16],
+  guardado: [0, 1.13, 0.05],
+  cuarentena: [0.33, 0.66, 0.08],
+}
+const GANGLIOS = [[-0.045, 0.72, 0.075], [0.045, 0.72, 0.075], [-0.175, 0.57, 0.07], [0.175, 0.57, 0.07], [-0.085, 0.0, 0.11], [0.085, 0.0, 0.11]]
+
+const COLOR = { normal: '#0b6bcb', sana: '#0b6bcb', toxica: '#e11d48', sospechosa: '#ea580c', ruido: '#94a3b8' }
+const COLOR_FIN = { guardada: '#16a34a', desechada: '#94a3b8', destruida: '#e11d48', cuarentena: '#ea580c', reforzada: '#16a34a' }
+
+const suave = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3()
+
+// punto de control de la curva entre dos órganos: por delante del cuerpo
+function control(a, b) {
+  return [(a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.1, (a[1] + b[1]) / 2, Math.max(a[2], b[2]) + 0.12]
+}
+function enCurva(a, b, t, out) {
+  const c = control(a, b)
+  _a.fromArray(a); _b.fromArray(b); _m.fromArray(c)
+  const u = 1 - t
+  return out.set(
+    u * u * _a.x + 2 * u * t * _m.x + t * t * _b.x,
+    u * u * _a.y + 2 * u * t * _m.y + t * t * _b.y,
+    u * u * _a.z + 2 * u * t * _m.z + t * t * _b.z)
+}
+
+// estado de un órgano en el instante t
+function estadoDe(s, id, t) {
+  const activo = s.organos[id]?.activo !== false
+  const e = s.organoEstado[id]
+  const alerta = !!(e && e.estado === 'alerta' && t - e.t < 5)
+  const trabajando = t - (s.pulsos[id] ?? -10) < Math.max(1, s.paso * 1.1)
+  return { activo, alerta, trabajando }
+}
+
+// re-render periódico para lo que depende del tiempo (etiquetas, veredictos)
+function useTic(ms = 150) {
+  const [, set] = useState(0)
+  useEffect(() => { const id = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(id) }, [ms])
+}
+
+// ------------------------------------------------------------------ modelo
+function Modelo({ alListo }) {
+  const { scene } = useGLTF(MODELO, DRACO)
+  const gl = useThree((s) => s.gl)
+  const seleccionar = useStore((s) => s.seleccionar)
+
+  const { mallas, puntos } = useMemo(() => {
+    const mallas = {}
+    const aniso = gl.capabilities.getMaxAnisotropy()
+    scene.traverse((o) => {
+      if (!o.isMesh) return
+      const map = o.material.map
+      if (map) { map.anisotropy = aniso; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true }
+      o.material = new THREE.MeshBasicMaterial({ map, color: '#ffffff' })
+      mallas[o.name] = o
+    })
+    scene.updateMatrixWorld(true)
+    const puntos = { ...FIJOS }
+    for (const [id, nombre] of Object.entries(MALLA)) {
+      const m = mallas[nombre]
+      if (!m) continue
+      const caja = new THREE.Box3().setFromObject(m)
+      const c = caja.getCenter(new THREE.Vector3())
+      puntos[id] = [c.x, c.y, caja.max.z + 0.015]
+    }
+    return { mallas, puntos }
+  }, [scene, gl])
+
+  useEffect(() => { alListo(puntos) }, [puntos, alListo])
+
+  return (
+    <group>
+      <primitive object={scene} />
+      {Object.entries(MALLA).map(([id, nombre]) => mallas[nombre] && (
+        <Resalte key={id} id={id} malla={mallas[nombre]} onClick={() => seleccionar({ tipo: 'organo', id })} />
+      ))}
+    </group>
+  )
+}
+
+// Capa por encima de cada órgano: azul al trabajar, roja en alerta, gris si está apagado.
+function Resalte({ id, malla, onClick }) {
+  const ref = useRef()
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#3b82f6', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }), [])
+  const [encima, setEncima] = useState(false)
+  useEffect(() => { document.body.style.cursor = encima ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [encima])
+  useFrame(() => {
+    const t = ahora()
+    const s = useStore.getState()
+    const e = estadoDe(s, id, t)
+    const onda = 0.5 + 0.5 * Math.sin(t * 6)
+    if (!e.activo) { mat.blending = THREE.NormalBlending; mat.color.set('#1e293b'); mat.opacity = 0.55 }
+    else if (e.alerta) { mat.blending = THREE.AdditiveBlending; mat.color.set('#ff2d55'); mat.opacity = 0.35 + 0.35 * onda }
+    else if (e.trabajando) { mat.blending = THREE.AdditiveBlending; mat.color.set('#3b9dff'); mat.opacity = 0.25 + 0.3 * onda }
+    else if (encima) { mat.blending = THREE.AdditiveBlending; mat.color.set('#3b9dff'); mat.opacity = 0.18 }
+    else mat.opacity = 0
+    mat.needsUpdate = true
+  })
+  return (
+    <mesh ref={ref} geometry={malla.geometry} material={mat} position={malla.position} quaternion={malla.quaternion}
+          scale={malla.scale} onClick={(e) => { e.stopPropagation(); onClick() }}
+          onPointerOver={(e) => { e.stopPropagation(); setEncima(true) }} onPointerOut={() => setEncima(false)} />
+  )
+}
+
+// ------------------------------------------------------------------ recorrido de los datos
+function Vias({ puntos }) {
+  return ORDEN.slice(0, -1).map((o, i) => (
+    <QuadraticBezierLine key={o} start={puntos[o]} end={puntos[ORDEN[i + 1]]} mid={control(puntos[o], puntos[ORDEN[i + 1]])}
+                         color="#60a5fa" lineWidth={1.4} dashed dashSize={0.02} gapSize={0.015} transparent opacity={0.45} />
+  ))
+}
+
+function posicionGota(g, t, paso, P, out) {
+  const viaje = Math.max(0.6, paso * 0.75)
+  if (g.fin) {
+    const k = Math.min(1, (t - g.tFin) / Math.max(1.1, paso * 1.1))
+    const base = P[g.organo] ?? P.cerebro
+    if (g.fin === 'guardada') return { p: enCurva(base, P.guardado, suave(k), out), r: 1 - k * 0.6, o: 1 - k * 0.6 }
+    if (g.fin === 'desechada') return { p: enCurva(base, P.desecho, suave(k), out), r: 0.8, o: 1 - k }
+    if (g.fin === 'destruida') return { p: out.fromArray(base), r: 1, o: 1 - k, explota: k }
+    if (g.fin === 'cuarentena') return { p: enCurva(base, P.cuarentena, suave(k), out), r: 0.8, o: 1 - k * 0.8 }
+    return { p: out.fromArray(base), r: 1 + Math.sin(k * Math.PI), o: 1 - k }
+  }
+  if (g.desde && g.desde !== g.organo && P[g.desde] && P[g.organo]) {
+    const k = Math.min(1, (t - g.t0) / viaje)
+    return { p: enCurva(P[g.desde], P[g.organo], suave(k), out), r: 1, o: 1, viajando: k < 1, k }
+  }
+  const base = P[g.organo] ?? P.boca
+  const d = g.total > 1 ? (g.offset - (g.total - 1) / 2) * 0.035 : 0
+  return { p: out.set(base[0] + d, base[1], base[2]), r: 1 + Math.sin(t * 6) * 0.15, o: 1, espera: g.total > 1 && !g.desde }
+}
+
+function Gota({ g, puntos }) {
+  const grupo = useRef(), nucleo = useRef(), halo = useRef(), estela = useRef([]), chispas = useRef([])
+  const matN = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true }), [])
+  const matH = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), [])
+  const tmp = useMemo(() => new THREE.Vector3(), [])
+  const ruta = useRef()
+  useFrame(() => {
+    const t = ahora()
+    const paso = useStore.getState().paso
+    const s = posicionGota(g, t, paso, puntos, grupo.current.position)
+    const color = g.fin ? COLOR_FIN[g.fin] : COLOR[g.estado] ?? COLOR.normal
+    matN.color.set(color); matH.color.set(color)
+    matN.opacity = s.o * (s.espera ? 0.6 : 1); matH.opacity = 0.35 * s.o
+    nucleo.current.scale.setScalar(s.r * (s.espera ? 0.7 : 1))
+    halo.current.scale.setScalar(s.r * (1.8 + 0.2 * Math.sin(t * 8)))
+    estela.current.forEach((m, i) => {
+      if (!m) return
+      m.visible = !!s.viajando
+      if (s.viajando) {
+        enCurva(puntos[g.desde], puntos[g.organo], suave(Math.max(0, s.k - 0.08 * (i + 1))), tmp)
+        m.position.copy(tmp).sub(grupo.current.position)
+        m.material.color.set(color); m.material.opacity = 0.35 - i * 0.1
+      }
+    })
+    chispas.current.forEach((m, n) => {
+      if (!m) return
+      m.visible = (s.explota ?? 0) > 0
+      if (m.visible) m.position.set(Math.cos(n * 0.785) * s.explota * 0.12, Math.sin(n * 0.785) * s.explota * 0.12, 0)
+    })
+    if (ruta.current) ruta.current.visible = !!s.viajando
+  })
+  const texto = !g.fin && (g.desde || !g.total || g.total < 2)
+  const viajaDesde = g.desde && g.desde !== g.organo && puntos[g.desde] && puntos[g.organo]
+  return (
+    <>
+      {viajaDesde && !g.fin && (
+        <group ref={ruta}>
+          <QuadraticBezierLine start={puntos[g.desde]} end={puntos[g.organo]} mid={control(puntos[g.desde], puntos[g.organo])}
+                               color={COLOR[g.estado] ?? COLOR.normal} lineWidth={3} transparent opacity={0.85} />
+        </group>
+      )}
+      <group ref={grupo}>
+        <mesh ref={halo} material={matH}><sphereGeometry args={[0.022, 16, 12]} /></mesh>
+        <mesh ref={nucleo} material={matN}><sphereGeometry args={[0.016, 20, 14]} /></mesh>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} ref={(m) => (estela.current[i] = m)} scale={0.8 - i * 0.2}>
+            <sphereGeometry args={[0.014, 12, 8]} /><meshBasicMaterial transparent depthWrite={false} />
+          </mesh>
+        ))}
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+          <mesh key={n} ref={(m) => (chispas.current[n] = m)} visible={false}>
+            <sphereGeometry args={[0.008, 8, 6]} /><meshBasicMaterial color="#e11d48" />
+          </mesh>
+        ))}
+        {texto && (
+          <Html position={[0.03, 0.02, 0]} zIndexRange={[30, 20]} style={{ pointerEvents: 'none' }}>
+            <div className={`gota3d e-${g.estado}`}>{g.texto.length > 34 ? g.texto.slice(0, 32) + '…' : g.texto}</div>
+          </Html>
+        )}
+      </group>
+    </>
+  )
+}
+
+function Gotas({ puntos }) {
+  const gotas = useStore((s) => s.gotas)
+  return Object.values(gotas).map((g) => <Gota key={g.id} g={g} puntos={puntos} />)
+}
+
+// ------------------------------------------------------------------ ganglios, boca, memoria, alarma
+function Ganglios() {
+  const seleccionar = useStore((s) => s.seleccionar)
+  const mats = useMemo(() => GANGLIOS.map(() => new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true })), [])
+  const refs = useRef([])
+  useFrame(() => {
+    const t = ahora()
+    const e = estadoDe(useStore.getState(), 'ganglios', t)
+    mats.forEach((m, i) => {
+      m.color.set(!e.activo ? '#94a3b8' : e.alerta ? '#e11d48' : '#22c55e')
+      m.opacity = e.activo ? 0.9 : 0.5
+      const s = i === 3 && e.trabajando ? 1.4 + 0.3 * Math.sin(t * 8) : e.alerta ? 1.2 + 0.2 * Math.sin(t * 10) : 1
+      refs.current[i]?.scale.setScalar(s)
+    })
+  })
+  return GANGLIOS.map((p, i) => (
+    <mesh key={i} ref={(m) => (refs.current[i] = m)} position={p} material={mats[i]}
+          onClick={(e) => { e.stopPropagation(); seleccionar({ tipo: 'organo', id: 'ganglios' }) }}>
+      <sphereGeometry args={[i === 3 ? 0.014 : 0.01, 16, 12]} />
+    </mesh>
+  ))
+}
+
+function Boca() {
+  const ref = useRef()
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), [])
+  useFrame(() => {
+    const t = ahora()
+    const e = estadoDe(useStore.getState(), 'boca', t)
+    mat.opacity = e.trabajando ? 0.5 + 0.3 * Math.sin(t * 8) : 0.12
+  })
+  return <mesh ref={ref} position={FIJOS.boca} scale={[1.6, 0.6, 1]} material={mat}><circleGeometry args={[0.022, 32]} /></mesh>
+}
+
+function Memoria() {
+  const recuerdos = useStore((s) => s.recuerdos)
+  const seleccionar = useStore((s) => s.seleccionar)
+  const sanos = useMemo(() => Object.values(recuerdos).filter((r) => r.estado === 'sano').slice(0, 28), [recuerdos])
+  const cuarentena = useMemo(() => Object.values(recuerdos).filter((r) => r.estado === 'cuarentena'), [recuerdos])
+  const n = Math.max(1, Math.min(27, sanos.length - 1))
+  return (
+    <>
+      {sanos.map((r, i) => {
+        const a = Math.PI * (0.12 + (0.76 * i) / n)
+        return (
+          <mesh key={r.id} position={[-Math.cos(a) * 0.17, 0.93 + Math.sin(a) * 0.13, 0.06]}
+                onClick={(e) => { e.stopPropagation(); seleccionar({ tipo: 'recuerdo', id: r.id }) }}>
+            <sphereGeometry args={[r.marcado_veneno ? 0.011 : 0.009, 14, 10]} />
+            <meshBasicMaterial color={r.marcado_veneno ? '#e11d48' : '#16a34a'} />
+          </mesh>
+        )
+      })}
+      {cuarentena.map((r, i) => (
+        <mesh key={r.id} position={[FIJOS.cuarentena[0] + (i % 3) * 0.03, FIJOS.cuarentena[1] - Math.floor(i / 3) * 0.03, 0.08]}
+              onClick={(e) => { e.stopPropagation(); seleccionar({ tipo: 'recuerdo', id: r.id }) }}>
+          <sphereGeometry args={[0.011, 14, 10]} /><meshBasicMaterial color="#ea580c" transparent opacity={0.85} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
+function Alarma() {
+  const ref = useRef()
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#e11d48', transparent: true, depthWrite: false, side: THREE.DoubleSide }), [])
+  useFrame(() => {
+    const ondas = useStore.getState().ondas
+    const u = ondas[ondas.length - 1]
+    const k = u ? (ahora() - u.t) / 2.2 : 2
+    ref.current.visible = k >= 0 && k <= 1
+    if (ref.current.visible) { ref.current.scale.setScalar(0.2 + k * 9); mat.opacity = (1 - k) * 0.6 }
+  })
+  return <mesh ref={ref} position={FIJOS.ganglios} material={mat}><ringGeometry args={[0.05, 0.056, 64]} /></mesh>
+}
+
+function Plataforma() {
+  const ref = useRef()
+  useFrame(() => { if (ref.current) ref.current.rotation.z += 0.003 })
+  return (
+    <group position={[0, -1.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh><circleGeometry args={[0.42, 64]} /><meshBasicMaterial color="#e8f3ff" transparent opacity={0.9} /></mesh>
+      <mesh position={[0, 0, 0.001]}><ringGeometry args={[0.4, 0.42, 96]} /><meshBasicMaterial color="#60a5fa" /></mesh>
+      <mesh ref={ref} position={[0, 0, 0.002]}><ringGeometry args={[0.29, 0.3, 96, 1, 0, Math.PI * 1.6]} /><meshBasicMaterial color="#93c5fd" /></mesh>
+      <mesh position={[0, 0, 0.002]}><ringGeometry args={[0.18, 0.186, 96]} /><meshBasicMaterial color="#bfdbfe" /></mesh>
+    </group>
+  )
+}
+
+// ------------------------------------------------------------------ etiquetas y veredictos (HTML)
+function Etiquetas({ puntos }) {
+  useTic()
+  const seleccionar = useStore((s) => s.seleccionar)
+  const s = useStore.getState()
+  const t = ahora()
+  return Object.entries(ETIQUETAS).map(([id, lado]) => {
+    const p = puntos[id]
+    if (!p) return null
+    const e = estadoDe(s, id, t)
+    const ancla = [lado * X_ETIQUETA, p[1], 0.05]
+    const cls = ['etiqueta3d', lado < 0 ? 'izq' : 'der', e.activo ? '' : 'apagado', e.alerta ? 'alerta' : '', e.trabajando ? 'trabajando' : ''].join(' ')
+    return (
+      <group key={id}>
+        <Line points={[p, ancla]} color={e.alerta ? '#e11d48' : e.trabajando ? '#2563eb' : '#94a3b8'} lineWidth={1} transparent opacity={0.7} />
+        <mesh position={p}><sphereGeometry args={[0.006, 10, 8]} /><meshBasicMaterial color={e.alerta ? '#e11d48' : '#2563eb'} /></mesh>
+        <Html position={ancla} zIndexRange={[15, 10]}>
+          <button className={cls} onClick={() => seleccionar({ tipo: 'organo', id })}>
+            {MALLA[id] ? <img src={`/cuerpo/${id}.png`} alt="" draggable={false} />
+              : id === 'boca' ? <MessageCircle size={16} /> : <ShieldCheck size={16} />}
+            {NOMBRE[id]}<i />
+          </button>
+        </Html>
+      </group>
+    )
+  })
+}
+
+function Veredictos({ puntos }) {
+  useTic(120)
+  const veredictos = useStore((s) => s.veredictos)
+  const paso = useStore((s) => s.paso)
+  const t = ahora()
+  const dura = Math.max(2.2, paso * 1.6)
+  return veredictos.filter((v) => t - v.t < dura && puntos[v.organo]).slice(-2).map((v) => {
+    const edad = (t - v.t) / dura
+    const p = puntos[v.organo]
+    return (
+      <Html key={`${v.gota}-${v.organo}`} position={[p[0], p[1] - 0.04, p[2]]} zIndexRange={[40, 30]} style={{ pointerEvents: 'none' }}>
+        <div className={`veredicto3d r-${v.resultado}`} style={{ opacity: edad > 0.8 ? (1 - edad) * 5 : 1 }}>
+          <b>{NOMBRE[v.organo]}</b>{v.texto}
+        </div>
+      </Html>
+    )
+  })
+}
+
+// ------------------------------------------------------------------ cámara que encuadra el cuerpo
+function Encuadre() {
+  const { camera, size } = useThree()
+  useEffect(() => {
+    const alto = 2.42, ancho = 1.75 // cuerpo + plataforma + recuerdos sobre la cabeza / etiquetas laterales
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    const d = Math.max(alto / 2 / t, ancho / 2 / (t * (size.width / size.height)))
+    camera.position.set(0, 0.06, d)
+    camera.updateProjectionMatrix()
+  }, [camera, size])
+  return null
+}
+
+// Si WebGL o el modelo fallan, se vuelve al cuerpo ilustrado en 2D.
+class Respaldo extends Component {
+  state = { error: false }
+  static getDerivedStateFromError() { return { error: true } }
+  componentDidCatch(e) { console.warn('Cuerpo 3D no disponible, uso el 2D:', e) }
+  render() { return this.state.error ? <CuerpoImagen /> : this.props.children }
+}
+
+export default function Cuerpo3D() {
+  const [puntos, setPuntos] = useState(null)
+  const inflamado = useStore((s) => s.sangre.inflamacion > 0.3)
+  const durmiendo = useStore((s) => s.sangre.durmiendo)
+  return (
+    <Respaldo>
+      <div className={`cuerpo3d ${inflamado ? 'inflamado' : ''} ${durmiendo ? 'durmiendo' : ''}`}>
+        <Canvas flat dpr={[1, 2]} camera={{ fov: 24, position: [0, 0.06, 6], near: 0.1, far: 50 }}
+                gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}>
+          <Encuadre />
+          <Suspense fallback={<Html center><div className="cargando3d">Cargando cuerpo 3D…</div></Html>}>
+            <Modelo alListo={setPuntos} />
+            {puntos && (
+              <>
+                <Vias puntos={puntos} />
+                <Ganglios />
+                <Boca />
+                <Memoria />
+                <Alarma />
+                <Gotas puntos={puntos} />
+                <Etiquetas puntos={puntos} />
+                <Veredictos puntos={puntos} />
+              </>
+            )}
+            <Plataforma />
+          </Suspense>
+          <OrbitControls target={[0, 0.06, 0]} enablePan={false} minDistance={2.2} maxDistance={8}
+                         minAzimuthAngle={-0.7} maxAzimuthAngle={0.7} minPolarAngle={1.2} maxPolarAngle={1.85}
+                         enableDamping dampingFactor={0.08} />
+        </Canvas>
+      </div>
+    </Respaldo>
+  )
+}
+
+useGLTF.preload(MODELO, DRACO)

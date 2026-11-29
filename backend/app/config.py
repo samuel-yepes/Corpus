@@ -27,6 +27,11 @@ def _cargar_env() -> None:
 _cargar_env()
 
 # --- LLM -------------------------------------------------------------------
+# auto: Groq si hay GROQ_API_KEY, si no Claude si hay ANTHROPIC_API_KEY, si no local.
+PROVEEDOR_LLM = os.getenv("PROVEEDOR_LLM", "auto").lower()  # auto | groq | claude | local
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODELO_ORGANOS = os.getenv("GROQ_MODELO_ORGANOS", "llama-3.1-8b-instant")
+GROQ_MODELO_AGENTE = os.getenv("GROQ_MODELO_AGENTE", "llama-3.3-70b-versatile")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 # Modelo rápido y barato para el "razonamiento" de cada órgano.
 MODELO_ORGANOS = os.getenv("MODELO_ORGANOS", "claude-haiku-5-5")
@@ -44,4 +49,9 @@ VELOCIDADES = {"lenta": 2.4, "normal": 1.6, "rapida": 0.8}
 # --- Homeostasis -----------------------------------------------------------
 CAPACIDAD_TOKENS = int(os.getenv("CAPACIDAD_TOKENS", "420"))   # "presión" 100%
 CAPACIDAD_HIPOCAMPO = int(os.getenv("CAPACIDAD_HIPOCAMPO", "14"))  # "fatiga" 100%
+# Base de datos: vacío = SQLite en DB_PATH; "sqlite:///ruta.db"; "memoria://" (solo RAM);
+# "postgresql://…" (Supabase + pgvector, fase 1).
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+# Orígenes permitidos por CORS (separados por comas). "*" en desarrollo.
+CORS_ORIGENES = [o.strip() for o in os.getenv("CORS_ORIGENES", "*").split(",") if o.strip()]
 DB_PATH = Path(os.getenv("DB_PATH", str(DATA_DIR / "memoria.db")))

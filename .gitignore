@@ -4,3 +4,8 @@ backend/data/
 **/__pycache__/
 frontend/node_modules/
 frontend/dist/
+
+**/.pytest_cache/
+*.blend1
+*.blend
+modelo/humano/horneado.png

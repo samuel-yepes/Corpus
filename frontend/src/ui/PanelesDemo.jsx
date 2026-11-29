@@ -46,7 +46,7 @@ export function Cabecera() {
       <Fases />
       <div className="cab-acciones">
         <Velocidad />
-        <span className={`cab-estado ${conectado ? '' : 'mal'}`}><i />{conectado ? `En línea · ${modo === 'claude' ? 'Claude' : 'local'}` : 'Sin conexión'}</span>
+        <span className={`cab-estado ${conectado ? '' : 'mal'}`}><i />{conectado ? `En línea · ${{ claude: 'Claude', groq: 'Groq' }[modo] ?? 'local'}` : 'Sin conexión'}</span>
         <button className="cab-redondo" title="Dormir: consolidar la memoria" disabled={durmiendo} onClick={() => api.dormir()}><Moon size={17} /></button>
         <button className="cab-redondo" title="Avanzar 30 días" onClick={() => api.tiempo(30)}><FastForward size={17} /></button>
         <button className="cab-redondo" title="Reiniciar memoria" onClick={reiniciar}><RotateCcw size={16} /></button>

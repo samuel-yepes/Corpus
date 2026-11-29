@@ -304,7 +304,7 @@ class Organismo:
     def estado(self) -> dict:
         return {
             "modo_llm": self.llm.modo,
-            "modelos": {"organos": config.MODELO_ORGANOS, "agente": config.MODELO_AGENTE},
+            "modelos": self.llm.modelos,
             "sangre": self.sangre.snapshot(),
             "metricas": self.metricas(),
             "organos": [o.info() for o in self.organos.values()],

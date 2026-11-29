@@ -1,0 +1,29 @@
+"""Pruebas de humo de la API (REST)."""
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+
+
+@pytest.fixture(scope="module")
+def cliente():
+    main.organismo.paso = 0
+    with TestClient(main.app) as c:
+        yield c
+
+
+def test_salud(cliente):
+    r = cliente.get("/api/salud")
+    assert r.status_code == 200 and r.json()["ok"] is True
+
+
+def test_estado_y_escenarios(cliente):
+    assert "sangre" in cliente.get("/api/estado").json()
+    assert len(cliente.get("/api/escenarios").json()) >= 10
+
+
+def test_mensaje_y_tablas(cliente):
+    r = cliente.post("/api/mensaje", json={"texto": "Mi perro se llama Toby.", "fuente": "usuario"})
+    assert r.status_code == 200
+    assert cliente.get("/api/db").status_code == 200
+    assert cliente.get("/api/db/tabla_que_no_existe").status_code in (400, 404)
