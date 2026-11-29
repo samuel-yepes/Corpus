@@ -1,14 +1,12 @@
 ﻿import { useEffect, useState } from 'react'
 import { conectar } from './api'
 import Escena from './three/Escena'
-import BarraSuperior from './ui/BarraSuperior'
 import Guion from './ui/Guion'
 import Chat from './ui/Chat'
 import FlujoLineal from './ui/Linea'
 import PanelPestanas from './ui/PanelPestanas'
 import Ficha from './ui/Fichas'
 import Benchmark from './ui/Benchmark'
-import VistaReto from './ui/VistaReto'
 import VistaDatos from './ui/VistaDatos'
 import { useStore } from './store'
 import CuerpoImagen from './ui/CuerpoImagen'
@@ -51,7 +49,7 @@ export default function App() {
   return (
     <div className={`app ${inflamado ? 'inflamado' : ''} ${durmiendo ? 'durmiendo' : ''} vista-${vista}`}>
       {USAR_3D && <Escena />}
-      {vista === 'inicio' ? <Inicio /> : vista === 'organismo' ? (
+      {vista === 'inicio' ? <Inicio /> : (
         <div className="demo2">
           <Sidebar />
           <div className="principal">
@@ -71,11 +69,6 @@ export default function App() {
             </div>
           </div>
         </div>
-      ) : (
-        <>
-          <BarraSuperior />
-          <VistaReto />
-        </>
       )}
       <Benchmark />
     </div>

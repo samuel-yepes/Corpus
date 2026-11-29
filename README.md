@@ -33,7 +33,7 @@ Para desarrollar la web con recarga en caliente: `npm run dev` dentro de `fronte
 
 | Pantalla | Para qué |
 |---|---|
-| **La idea** | Problema → Solución → Resultados → Tecnología, una frase por pantalla |
+| **Inicio** | Portada con el laboratorio 3D, cómo funciona en siete pasos y la tecnología usada |
 | **Demo en vivo** | Cuerpo 3D, guion, panel «Qué está pasando» (la decisión de cada órgano sobre cada dato) y la memoria del agente |
 | **Base de datos** (aparte) | http://localhost:8000/#datos en otra pestaña o pantalla: las tablas reales de SQLite en vivo |
 

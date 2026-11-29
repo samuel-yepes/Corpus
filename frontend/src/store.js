@@ -77,7 +77,7 @@ function actualizarTraza(e, s, set) {
 export const useStore = create((set, get) => ({
   ...inicial,
 
-  // inicio | reto | organismo  (se puede abrir directamente con ?vista=organismo)
+  // inicio | organismo  (se puede abrir directamente con ?vista=organismo)
   vista: new URLSearchParams(location.search).get('vista') || 'inicio',
   setVista: (v) => set({ vista: v, seleccion: null }),
   seleccionar: (s) => set({ seleccion: s }),

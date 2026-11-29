@@ -41,7 +41,6 @@ export function Cabecera() {
     <header className="cab-demo">
       <nav className="cab-tabs">
         <button onClick={() => setVista('inicio')}><House size={17} /> Inicio</button>
-        <button onClick={() => setVista('reto')}><Lightbulb size={17} /> La idea</button>
         <button className="on"><Activity size={17} /> Demo</button>
       </nav>
       <Fases />

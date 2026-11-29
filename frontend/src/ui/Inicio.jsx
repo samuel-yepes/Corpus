@@ -1,5 +1,5 @@
 // Página de inicio: portada del proyecto con la vista del laboratorio (futuro modelo 3D).
-import { Activity, ArrowRight, Biohazard, Bot, Brain, Code, Database, History, Lightbulb, Play, Server, ShieldCheck, Sparkles } from 'lucide-react'
+import { Activity, ArrowRight, Biohazard, Bot, Brain, Code, Database, History, Play, Server, ShieldCheck, Sparkles } from 'lucide-react'
 import { useStore } from '../store'
 import Laboratorio3D from './Laboratorio3D'
 
@@ -32,7 +32,6 @@ export default function Inicio() {
         <div className="in-marca"><span className="in-logo"><Activity size={20} strokeWidth={2.4} /></span>ORGANISMO</div>
         <nav>
           <button className="on">Inicio</button>
-          <button onClick={() => setVista('reto')}>La idea</button>
           <button onClick={() => setVista('organismo')}>Demo en vivo</button>
         </nav>
         <button className="in-cta-sm" onClick={() => setVista('organismo')}>Abrir demo <ArrowRight size={15} /></button>
@@ -46,7 +45,6 @@ export default function Inicio() {
           <p>Cada dato que el agente lee pasa por órganos que deciden si es verdad, si importa y si debe recordarse.</p>
           <div className="in-botones">
             <button className="in-cta" onClick={() => setVista('organismo')}><Play size={16} fill="currentColor" /> Ver la demo en vivo</button>
-            <button className="in-sec" onClick={() => setVista('reto')}><Lightbulb size={16} /> Conocer la idea</button>
           </div>
           <div className="in-cifras">
             <div><b>100%</b><small>ataques bloqueados</small></div>
