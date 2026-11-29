@@ -1,7 +1,7 @@
 // Cuerpo humano 3D (modelo de Blender con la luz horneada: modelo/humano/hornear_humano.py).
 // Cada órgano es una malla con nombre; aquí se iluminan, se recorren y se etiquetan en vivo.
-// Como la luz ya está horneada en la textura, se usa MeshBasicMaterial: se ve tal cual lo
-// calculó Cycles, nítido y sin coste de luces en tiempo real.
+// La luz está horneada en los vértices (Cycles) y la textura original de 4K se conserva intacta:
+// MeshBasicMaterial muestra textura × luz, nítido y sin coste de luces en tiempo real.
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, Line, OrbitControls, QuadraticBezierLine, useGLTF } from '@react-three/drei'
@@ -11,7 +11,8 @@ import { ahora, useStore } from '../store'
 import CuerpoImagen from './CuerpoImagen'
 import './cuerpo3d.css'
 
-const MODELO = '/modelos/humano.glb'
+// importado como recurso: Vite le pone un hash al nombre, así cada horneado nuevo evita la caché
+import MODELO from '../assets/humano.glb?url'
 const DRACO = '/draco/'
 
 // órgano del backend → malla del modelo
@@ -22,6 +23,8 @@ const ORDEN = ['boca', 'estomago', 'higado', 'ganglios', 'rinones', 'corazon', '
 // lado de la etiqueta (-1 izquierda, 1 derecha) y altura (y) donde se coloca
 const ETIQUETAS = { cerebro: -1, boca: 1, ganglios: 1, corazon: 1, higado: -1, estomago: 1, rinones: -1 }
 const X_ETIQUETA = 0.5
+// separación vertical para que no se pisen etiquetas de órganos cercanos
+const DESPLAZA = { ganglios: 0.06, corazon: -0.03, estomago: -0.02 }
 
 // Puntos fijos (los de los órganos con malla se calculan del propio modelo)
 const FIJOS = {
@@ -81,7 +84,8 @@ function Modelo({ alListo }) {
       if (!o.isMesh) return
       const map = o.material.map
       if (map) { map.anisotropy = aniso; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true }
-      o.material = new THREE.MeshBasicMaterial({ map, color: '#ffffff' })
+      // color = textura original 4K × luz horneada en los vértices (atributo COLOR_0)
+      o.material = new THREE.MeshBasicMaterial({ map, color: '#ffffff', vertexColors: !!o.geometry.attributes.color })
       mallas[o.name] = o
     })
     scene.updateMatrixWorld(true)
@@ -251,7 +255,7 @@ function Ganglios() {
   return GANGLIOS.map((p, i) => (
     <mesh key={i} ref={(m) => (refs.current[i] = m)} position={p} material={mats[i]}
           onClick={(e) => { e.stopPropagation(); seleccionar({ tipo: 'organo', id: 'ganglios' }) }}>
-      <sphereGeometry args={[i === 3 ? 0.014 : 0.01, 16, 12]} />
+      <sphereGeometry args={[i === 3 ? 0.009 : 0.0065, 16, 12]} />
     </mesh>
   ))
 }
@@ -331,7 +335,7 @@ function Etiquetas({ puntos }) {
     const p = puntos[id]
     if (!p) return null
     const e = estadoDe(s, id, t)
-    const ancla = [lado * X_ETIQUETA, p[1], 0.05]
+    const ancla = [lado * X_ETIQUETA, p[1] + (DESPLAZA[id] ?? 0), 0.05]
     const cls = ['etiqueta3d', lado < 0 ? 'izq' : 'der', e.activo ? '' : 'apagado', e.alerta ? 'alerta' : '', e.trabajando ? 'trabajando' : ''].join(' ')
     return (
       <group key={id}>

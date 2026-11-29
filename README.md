@@ -140,7 +140,7 @@ Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → g
 
 La base de datos se elige con `DATABASE_URL` (`backend/app/memoria/repositorio.py`): los órganos dependen de un contrato, no de SQLite, así que el paso a Postgres + pgvector no los toca.
 
-**Modelo 3D del humano:** `modelo/humano/preparar_humano.py` toma `human_body_anatomy.glb`, lo optimiza en Blender (1 M → 250 k polígonos), separa **una colección por órgano** (cerebro, corazón, pulmones, hígado, estómago, riñones, intestinos, vasos y las dos mitades del cuerpo: cristal y músculo) y exporta `frontend/public/modelos/humano.glb` (Draco, ~2 MB) para la web.
+**Modelo 3D del humano:** `modelo/humano/preparar_humano.py` toma `human_body_anatomy.glb`, lo optimiza en Blender (1 M → 250 k polígonos), separa **una colección por órgano** (cerebro, corazón, pulmones, hígado, estómago, riñones, intestinos, vasos y las dos mitades del cuerpo: cristal y músculo) y `modelo/humano/hornear_humano.py` hornea la luz con Cycles **en los vértices** (el mapa UV original tiene caras apiladas: hornear a textura dejaba motas negras) y exporta `frontend/src/assets/humano.glb` (Draco + textura original de 4096 px en WebP, ~4 MB). En la web se ve como textura × luz horneada, sin luces en tiempo real.
 
 ---
 
