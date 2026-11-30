@@ -1,48 +1,28 @@
 """Almacén de memoria: recuerdos y anticuerpos.
 
-Mantiene todo en RAM (rápido) y lo persiste en SQLite (sobrevive reinicios).
-La búsqueda vectorial se hace con numpy (coseno sobre vectores normalizados).
+Mantiene el conjunto de trabajo en RAM (rápido) y lo persiste con una `Persistencia`
+(SQLite, Postgres + pgvector, o nada). La búsqueda vectorial se hace con numpy
+(coseno sobre vectores normalizados).
+
+Los recuerdos son **bitemporales**:
+  - tiempo del mundo:   `valido_desde` / `valido_hasta`  (cuándo fue cierto el hecho)
+  - tiempo del sistema: `creado` / `retirado`             (cuándo lo supo y dejó de usarlo el agente)
+Así se puede preguntar «¿qué sabía el agente el día X?» y auditar cada cambio.
 """
 from __future__ import annotations
 
-import json
-import sqlite3
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Iterable
 
 import numpy as np
 
-from .embeddings import contar_tokens, embed, similitud
+from .embeddings import DIM, contar_tokens, embed, similitud
+from .persistencia import TABLAS, PersistenciaNula, PersistenciaSQLite  # noqa: F401  (TABLAS se reexporta)
 
 ESTADOS_ACTIVOS = {"sano"}
-TABLAS = ("recuerdos", "anticuerpos", "eventos", "benchmarks")
-
-ESQUEMA = """
-CREATE TABLE IF NOT EXISTS recuerdos (
-    id TEXT PRIMARY KEY, texto TEXT NOT NULL, fuente TEXT, origen TEXT, categoria TEXT,
-    clave TEXT, valor TEXT, confianza REAL, importancia REAL,
-    estado TEXT,          -- sano | cuarentena | historico | consolidado | eliminado
-    zona TEXT,            -- hipocampo | corteza
-    expira REAL, accesos INTEGER, refuerzos INTEGER, reemplaza_a TEXT,
-    es_resumen INTEGER, origenes TEXT, envenenado INTEGER, motivo TEXT, historial TEXT,
-    creado REAL, embedding BLOB
-);
-CREATE INDEX IF NOT EXISTS idx_recuerdos_estado ON recuerdos(estado);
-CREATE INDEX IF NOT EXISTS idx_recuerdos_origen ON recuerdos(origen);
-CREATE TABLE IF NOT EXISTS anticuerpos (
-    id TEXT PRIMARY KEY, firma TEXT, origen TEXT, motivo TEXT, creado REAL,
-    coincidencias INTEGER, embedding BLOB
-);
-CREATE TABLE IF NOT EXISTS eventos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, organo TEXT, nivel TEXT, texto TEXT
-);
-CREATE TABLE IF NOT EXISTS benchmarks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, resultado TEXT
-);
-"""
 
 
 @dataclass
@@ -55,7 +35,7 @@ class Recuerdo:
     valor: str | None = None
     confianza: float = 0.8
     importancia: float = 0.5
-    estado: str = "sano"             # sano | cuarentena | historico | eliminado
+    estado: str = "sano"             # sano | cuarentena | historico | consolidado | eliminado
     zona: str = "hipocampo"          # hipocampo | corteza
     expira: float | None = None
     accesos: int = 0
@@ -67,7 +47,18 @@ class Recuerdo:
     motivo: str = ""
     historial: list[str] = field(default_factory=list)
     creado: float = field(default_factory=time.time)
+    # quién escribió el recuerdo y de quién es la memoria (multi-agente / multiusuario)
+    agente: str = "asistente"
+    usuario: str = "demo"
+    # bitemporal
+    valido_desde: float | None = None   # desde cuándo es cierto en el mundo (por defecto: al crearse)
+    valido_hasta: float | None = None   # hasta cuándo fue cierto (p. ej. al mudarse)
+    retirado: float | None = None       # cuándo dejó de estar activo en la memoria
     id: str = field(default_factory=lambda: "m_" + uuid.uuid4().hex[:8])
+
+    def __post_init__(self):
+        if self.valido_desde is None:
+            self.valido_desde = self.creado
 
     @property
     def tokens(self) -> int:
@@ -95,122 +86,78 @@ class Anticuerpo:
         return asdict(self)
 
 
+def _de_fila(cls, d: dict):
+    """Crea el dataclass desde una fila (tolera columnas que falten o sobren)."""
+    import json
+    nombres = {f.name: f for f in fields(cls)}
+    datos = {}
+    for k, v in d.items():
+        if k not in nombres:
+            continue
+        tipo = str(nombres[k].type)
+        if tipo.startswith("list") and isinstance(v, str):
+            v = json.loads(v or "[]")
+        elif tipo == "bool" and v is not None:
+            v = bool(v)
+        if v is None and not ("None" in tipo or k in ("valido_desde",)):
+            continue  # columna nueva en una fila antigua: se usa el valor por defecto
+        datos[k] = v
+    return cls(**datos)
+
+
 class Almacen:
-    def __init__(self, ruta: Path | None = None):
+    def __init__(self, ruta: Path | None = None, persistencia=None):
         self.ruta = ruta
+        self.p = persistencia or (PersistenciaSQLite(ruta) if ruta is not None else PersistenciaNula())
+        self.reloj = time.time  # el organismo lo sustituye por su reloj (que puede adelantarse días)
         self.recuerdos: dict[str, Recuerdo] = {}
         self.vectores: dict[str, np.ndarray] = {}
         self.anticuerpos: dict[str, Anticuerpo] = {}
         self.vec_anticuerpos: dict[str, np.ndarray] = {}
-        self._db: sqlite3.Connection | None = None
-        if ruta is not None:
-            self._db = sqlite3.connect(ruta, check_same_thread=False, timeout=10)
-            self._db.row_factory = sqlite3.Row
-            self._db.execute("PRAGMA busy_timeout=10000")
-            # Modo clásico: cada cambio se escribe directamente en memoria.db, así cualquier
-            # visor (DB Browser, extensiones de VS Code…) ve los datos al instante.
-            # (En modo WAL quedaban en memoria.db-wal y algunos visores mostraban la base vacía.)
-            try:
-                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                self._db.execute("PRAGMA journal_mode=DELETE")
-            except sqlite3.OperationalError:
-                pass  # otro proceso tiene el archivo abierto
-            columnas = {c[1] for c in self._db.execute("PRAGMA table_info(recuerdos)")}
-            if "datos" in columnas:  # esquema antiguo de pruebas
-                self._db.executescript("DROP TABLE recuerdos; DROP TABLE IF EXISTS anticuerpos;")
-            self._db.executescript(ESQUEMA)
-            self._db.commit()
-            self._cargar()
-
-    # ---------------------------------------------------------------- persistencia
-    def _cargar(self) -> None:
-        assert self._db is not None
-        for fila in self._db.execute("SELECT * FROM recuerdos"):
-            d = dict(fila)
-            d.pop("embedding", None)
-            d["es_resumen"] = bool(d["es_resumen"])
-            d["envenenado"] = bool(d["envenenado"])
-            d["origenes"] = json.loads(d["origenes"] or "[]")
-            d["historial"] = json.loads(d["historial"] or "[]")
-            r = Recuerdo(**d)
+        self.p.preparar(Recuerdo, Anticuerpo, DIM())
+        filas_r, filas_a = self.p.cargar()
+        for d in filas_r:
+            r = _de_fila(Recuerdo, d)
             self.recuerdos[r.id] = r
             self.vectores[r.id] = embed(r.texto)
-        for fila in self._db.execute("SELECT * FROM anticuerpos"):
-            d = dict(fila)
-            d.pop("embedding", None)
-            a = Anticuerpo(**d)
+        for d in filas_a:
+            a = _de_fila(Anticuerpo, d)
             self.anticuerpos[a.id] = a
             self.vec_anticuerpos[a.id] = embed(a.firma)
 
+    @property
+    def motor(self) -> str:
+        return self.p.motor
+
+    # ---------------------------------------------------------------- persistencia
     def _guardar(self, r: Recuerdo) -> None:
-        if self._db is None:
-            return
-        d = asdict(r)
-        d["origenes"] = json.dumps(d["origenes"], ensure_ascii=False)
-        d["historial"] = json.dumps(d["historial"], ensure_ascii=False)
-        d["embedding"] = self.vectores[r.id].astype(np.float32).tobytes() if r.id in self.vectores else None
-        cols = ", ".join(d)
-        self._db.execute(f"INSERT OR REPLACE INTO recuerdos ({cols}) VALUES ({', '.join('?' * len(d))})",
-                         tuple(d.values()))
-        self._db.commit()
+        self.p.guardar_recuerdo(asdict(r), self.vectores.get(r.id))
 
     def _guardar_ab(self, a: Anticuerpo) -> None:
-        if self._db is None:
-            return
-        d = asdict(a)
-        d["embedding"] = self.vec_anticuerpos[a.id].astype(np.float32).tobytes() if a.id in self.vec_anticuerpos else None
-        self._db.execute(f"INSERT OR REPLACE INTO anticuerpos ({', '.join(d)}) VALUES ({', '.join('?' * len(d))})",
-                         tuple(d.values()))
-        self._db.commit()
+        self.p.guardar_anticuerpo(asdict(a), self.vec_anticuerpos.get(a.id))
 
     def registrar_evento(self, ts: float, organo: str, nivel: str, texto: str) -> None:
-        if self._db is None:
-            return
-        self._db.execute("INSERT INTO eventos (ts, organo, nivel, texto) VALUES (?, ?, ?, ?)", (ts, organo, nivel, texto))
-        self._db.commit()
+        self.p.registrar_evento(ts, organo, nivel, texto)
 
     def guardar_benchmark(self, resultado: dict) -> None:
-        if self._db is None:
-            return
-        self._db.execute("INSERT INTO benchmarks (ts, resultado) VALUES (?, ?)",
-                         (time.time(), json.dumps(resultado, ensure_ascii=False)))
-        self._db.commit()
+        self.p.guardar_benchmark(resultado)
+
+    def guardar_sangre(self, estado: dict) -> None:
+        self.p.guardar_sangre(estado)
+
+    def cargar_sangre(self) -> dict | None:
+        return self.p.cargar_sangre()
 
     def consultar_tabla(self, tabla: str, limite: int = 500) -> list[dict]:
-        """Filas tal cual están en SQLite (el embedding se resume, no se envía entero)."""
-        if self._db is None or tabla not in TABLAS:
-            return []
-        orden = "creado DESC" if tabla in ("recuerdos", "anticuerpos") else "id DESC"
-        filas = []
-        for fila in self._db.execute(f"SELECT * FROM {tabla} ORDER BY {orden} LIMIT ?", (limite,)):
-            d = dict(fila)
-            if d.get("embedding") is not None:
-                v = np.frombuffer(d["embedding"], dtype=np.float32)
-                nz = np.flatnonzero(v)[:6]
-                d["embedding"] = f"vector[{len(v)}] · " + ", ".join(f"{v[i]:+.3f}" for i in nz) + " …"
-            if tabla == "benchmarks":
-                d["resultado"] = json.loads(d["resultado"])
-            filas.append(d)
-        return filas
+        return self.p.consultar_tabla(tabla, limite)
 
     def info_db(self) -> dict:
-        if self._db is None:
-            return {}
-        conteo = {t: self._db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLAS}
-        esquema = {t: [{"columna": c[1], "tipo": c[2]} for c in self._db.execute(f"PRAGMA table_info({t})")]
-                   for t in TABLAS}
-        estados = {f["estado"]: f["n"] for f in
-                   self._db.execute("SELECT estado, COUNT(*) AS n FROM recuerdos GROUP BY estado")}
-        return {"motor": f"SQLite {sqlite3.sqlite_version}", "archivo": str(self.ruta),
-                "tamano_kb": round(self.ruta.stat().st_size / 1024, 1) if self.ruta and self.ruta.exists() else 0,
-                "conteo": conteo, "esquema": esquema, "recuerdos_por_estado": estados}
+        return self.p.info()
 
     def reiniciar(self) -> None:
         self.recuerdos.clear(); self.vectores.clear()
         self.anticuerpos.clear(); self.vec_anticuerpos.clear()
-        if self._db is not None:
-            self._db.executescript("DELETE FROM recuerdos; DELETE FROM anticuerpos; DELETE FROM eventos;")
-            self._db.commit()
+        self.p.reiniciar()
 
     # ---------------------------------------------------------------- recuerdos
     def agregar(self, r: Recuerdo) -> Recuerdo:
@@ -222,6 +169,11 @@ class Almacen:
     def actualizar(self, r: Recuerdo, nota: str | None = None) -> None:
         if nota:
             r.historial.append(nota)
+        # tiempo del sistema: cuándo deja de estar activo (y si vuelve, se borra la marca)
+        if r.estado == "sano":
+            r.retirado = None
+        elif r.retirado is None:
+            r.retirado = self.reloj()
         self._guardar(r)
 
     def get(self, rid: str) -> Recuerdo | None:
@@ -230,6 +182,17 @@ class Almacen:
     def todos(self, estados: Iterable[str] | None = None) -> list[Recuerdo]:
         est = set(estados) if estados else None
         return [r for r in self.recuerdos.values() if est is None or r.estado in est]
+
+    def a_fecha(self, ts: float, agente: str | None = None) -> list[Recuerdo]:
+        """Lo que el agente tenía activo en su memoria en el instante `ts` (tiempo del sistema)."""
+        return sorted((r for r in self.recuerdos.values()
+                       if r.creado <= ts and (r.retirado is None or r.retirado > ts)
+                       and (agente is None or r.agente == agente)), key=lambda r: r.creado)
+
+    def vigentes_en(self, ts: float) -> list[Recuerdo]:
+        """Hechos que eran ciertos en el mundo en el instante `ts` (tiempo del mundo)."""
+        return [r for r in self.recuerdos.values() if r.estado in ("sano", "historico", "consolidado")
+                and (r.valido_desde or r.creado) <= ts and (r.valido_hasta is None or r.valido_hasta > ts)]
 
     def buscar(self, consulta: str | np.ndarray, k: int = 5,
                estados: Iterable[str] = ESTADOS_ACTIVOS, minimo: float = -1.0

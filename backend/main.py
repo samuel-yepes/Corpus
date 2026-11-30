@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from app import config, escenarios
 from app.benchmark import ejecutar_benchmark
 from app.llm import LLM
+from app.memoria.embeddings import nombre_motor
 from app.memoria.repositorio import crear_repositorio
 from app.organismo import Organismo
 from app.sangre import Bus
@@ -51,7 +52,22 @@ app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGENES, allow_met
 @app.get("/api/salud")
 async def salud():
     """Comprobación de vida para el despliegue (Docker, Hugging Face Spaces...)."""
-    return {"ok": True, "llm": organismo.llm.modo, "recuerdos": len(almacen.recuerdos)}
+    return {"ok": True, "llm": organismo.llm.modo, "base_de_datos": almacen.motor,
+            "embeddings": nombre_motor(), "recuerdos": len(almacen.recuerdos)}
+
+
+@app.get("/api/memoria/a-fecha")
+async def memoria_a_fecha(ts: float | None = None, dias_atras: float = 0, agente: str | None = None):
+    """Memoria bitemporal: lo que el agente tenía activo en un instante (tiempo del sistema)."""
+    instante = ts if ts is not None else organismo.ahora() - dias_atras * 86400
+    return {"instante": instante, "recuerdos": [r.publico() for r in almacen.a_fecha(instante, agente)]}
+
+
+@app.get("/api/memoria/vigentes")
+async def memoria_vigentes(ts: float | None = None, dias_atras: float = 0):
+    """Memoria bitemporal: los hechos que eran ciertos en el mundo en un instante."""
+    instante = ts if ts is not None else organismo.ahora() - dias_atras * 86400
+    return {"instante": instante, "recuerdos": [r.publico() for r in almacen.vigentes_en(instante)]}
 
 
 class Mensaje(BaseModel):

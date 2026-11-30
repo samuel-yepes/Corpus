@@ -323,7 +323,7 @@ frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend 
                                                                       ├─ organismo.py   orquesta el recorrido y las cascadas
                                                                       ├─ sangre.py      hormonas + bus de eventos
                                                                       ├─ organos/       un módulo por órgano (${analisis.organosDetectados.length} órganos)
-                                                                      ├─ memoria/       repositorio (SQLite hoy, Postgres después) + embeddings
+                                                                      ├─ memoria/       repositorio + persistencia (SQLite / Postgres+pgvector) + embeddings
                                                                       ├─ agente.py      RAG sobre la memoria sana
                                                                       ├─ llm.py         Groq / Claude con respaldo local
                                                                       ├─ escenarios.py  guion de la demo
@@ -332,7 +332,13 @@ frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend 
 
 Flujo de un dato: \`boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro\`. Cada paso emite un evento que el 3D anima en tiempo real (${analisis.endpoints.length} rutas activas entre REST y WebSocket).
 
-La base de datos se elige con \`DATABASE_URL\` (\`backend/app/memoria/repositorio.py\`): los órganos dependen de un contrato, no de SQLite, así que el paso a Postgres + pgvector no los toca.
+La base de datos se elige con \`DATABASE_URL\` (\`backend/app/memoria/repositorio.py\`): vacío = SQLite local, \`postgresql://…\` = **Postgres + pgvector** (Supabase), \`memoria://\` = solo RAM. Los órganos dependen de un contrato, no de un motor; las tablas se crean y **migran solas** (las columnas nuevas se añaden sin perder datos).
+
+**Memoria bitemporal:** cada recuerdo guarda cuándo fue cierto en el mundo (\`valido_desde\` / \`valido_hasta\`) y cuándo lo supo y dejó de usarlo el agente (\`creado\` / \`retirado\`). \`GET /api/memoria/a-fecha?dias_atras=30\` responde «¿qué sabía el agente hace un mes?» y \`GET /api/memoria/vigentes\` «¿qué era cierto entonces?». Cada recuerdo registra también qué **agente** lo escribió y de qué **usuario** es.
+
+**La sangre sobrevive a reinicios:** la inflamación, la confianza por fuente y por origen y las estadísticas se guardan en la tabla \`sangre\`; una fuente que mintió sigue siendo sospechosa tras reiniciar el servidor.
+
+**Embeddings intercambiables:** \`EMBEDDINGS=lexico\` (por defecto, sin descargas) o \`EMBEDDINGS=onnx\` (modelo neuronal multilingüe local con ONNX Runtime, \`requirements-onnx.txt\`); si el modelo no está, vuelve solo al léxico.
 
 **Modelo 3D del humano:** \`modelo/humano/preparar_humano.py\` toma \`human_body_anatomy.glb\`, lo optimiza en Blender (1 M → 250 k polígonos), separa **una colección por órgano** (cerebro, corazón, pulmones, hígado, estómago, riñones, intestinos, vasos y las dos mitades del cuerpo: cristal y músculo) y \`modelo/humano/hornear_humano.py\` hornea la luz con Cycles **en los vértices** (el mapa UV original tiene caras apiladas: hornear a textura dejaba motas negras) y exporta \`frontend/src/assets/humano.glb\` (Draco + textura original de 4096 px en WebP, ~4 MB). En la web se ve como textura × luz horneada, sin luces en tiempo real.
 

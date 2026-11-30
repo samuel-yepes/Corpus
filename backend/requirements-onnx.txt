@@ -1,0 +1,4 @@
+﻿# Embeddings neuronales locales (EMBEDDINGS=onnx)
+-r requirements.txt
+onnxruntime>=1.20
+tokenizers>=0.20

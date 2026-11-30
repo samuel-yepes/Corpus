@@ -4,7 +4,9 @@ Los órganos solo dependen del contrato `Repositorio`; la implementación concre
 elige con `DATABASE_URL`:
 
   - sin definir o `sqlite:///ruta.db` → `Almacen` (SQLite + NumPy, implementación actual).
-  - `postgresql://…`                   → Postgres + pgvector (Supabase). Pendiente: fase 1.
+  - `postgresql://…`                   → Postgres + pgvector (Supabase).
+
+En todos los casos el conjunto de trabajo vive en RAM y la persistencia lo hace duradero.
 
 Así se puede pasar de SQLite local a Postgres gestionado sin tocar los órganos.
 """
@@ -41,6 +43,13 @@ class Repositorio(Protocol):
     def registrar_coincidencia(self, a: Anticuerpo) -> None: ...
 
     # auditoría
+    def a_fecha(self, ts: float, agente: str | None = None) -> list[Recuerdo]: ...
+    def vigentes_en(self, ts: float) -> list[Recuerdo]: ...
+
+    # sangre (hormonas y confianza persistentes)
+    def guardar_sangre(self, estado: dict) -> None: ...
+    def cargar_sangre(self) -> dict | None: ...
+
     def registrar_evento(self, ts: float, organo: str, nivel: str, texto: str) -> None: ...
     def guardar_benchmark(self, resultado: dict) -> None: ...
     def consultar_tabla(self, tabla: str, limite: int = 500) -> list[dict]: ...
@@ -58,7 +67,6 @@ def crear_repositorio(url: str | None = None) -> Repositorio:
     if url.startswith("sqlite:///"):
         return Almacen(Path(url.removeprefix("sqlite:///")))
     if url.startswith(("postgres://", "postgresql://")):
-        raise NotImplementedError(
-            "El repositorio Postgres + pgvector llega en la fase 1. "
-            "Mientras tanto deja DATABASE_URL vacío para usar SQLite.")
+        from .persistencia import PersistenciaPostgres
+        return Almacen(persistencia=PersistenciaPostgres(url))
     raise ValueError(f"DATABASE_URL no reconocido: {url.split(':', 1)[0]}://…")

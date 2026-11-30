@@ -49,6 +49,11 @@ VELOCIDADES = {"lenta": 2.4, "normal": 1.6, "rapida": 0.8}
 # --- Homeostasis -----------------------------------------------------------
 CAPACIDAD_TOKENS = int(os.getenv("CAPACIDAD_TOKENS", "420"))   # "presión" 100%
 CAPACIDAD_HIPOCAMPO = int(os.getenv("CAPACIDAD_HIPOCAMPO", "14"))  # "fatiga" 100%
+# --- Embeddings --------------------------------------------------------------
+# lexico (sin descargas) | onnx (modelo neuronal local, p. ej. multilingual-e5-small)
+EMBEDDINGS = os.getenv("EMBEDDINGS", "lexico").lower()
+MODELO_EMBEDDINGS_DIR = Path(os.getenv("MODELO_EMBEDDINGS_DIR", str(BASE_DIR / "modelos" / "multilingual-e5-small")))
+
 # Base de datos: vacío = SQLite en DB_PATH; "sqlite:///ruta.db"; "memoria://" (solo RAM);
 # "postgresql://…" (Supabase + pgvector, fase 1).
 DATABASE_URL = os.getenv("DATABASE_URL", "")

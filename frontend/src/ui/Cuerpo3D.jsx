@@ -97,10 +97,22 @@ function Modelo({ alListo }) {
       const c = caja.getCenter(new THREE.Vector3())
       puntos[id] = [c.x, c.y, caja.max.z + 0.015]
     }
+    // Para poder latir/contraerse, cada órgano gira y escala alrededor de su propio centro.
+    for (const nombre of [...Object.values(MALLA), 'Pulmones']) {
+      const m = mallas[nombre]
+      if (!m || m.userData.base) continue
+      m.geometry.computeBoundingBox()
+      const c = m.geometry.boundingBox.getCenter(new THREE.Vector3())
+      m.geometry.translate(-c.x, -c.y, -c.z)
+      m.position.add(c.multiply(m.scale).applyQuaternion(m.quaternion))
+      m.userData.base = { pos: m.position.clone(), rot: m.rotation.clone(), escala: m.scale.clone() }
+      m.userData.fuerza = 0
+    }
     return { mallas, puntos }
   }, [scene, gl])
 
   useEffect(() => { alListo(puntos) }, [puntos, alListo])
+  useFrame((_, dt) => animarOrganos(mallas, dt))
 
   return (
     <group>
@@ -110,6 +122,64 @@ function Modelo({ alListo }) {
       ))}
     </group>
   )
+}
+
+// ------------------------------------------------------------------ movimiento de los órganos
+// Latido «lub-dub»: dos golpes por ciclo, el segundo más suave.
+function latido(fase) {
+  const f = fase % 1
+  const golpe = (c, a) => Math.exp(-(((f - c) / 0.055) ** 2)) * a
+  return golpe(0.1, 1) + golpe(0.32, 0.55)
+}
+
+// Cada órgano tiene su propio gesto. `f` (0..1) es cuánto está trabajando ahora mismo,
+// suavizado para que el movimiento empiece y termine sin saltos. Nunca encoge por debajo
+// de su tamaño real (no se abren huecos en el cuerpo).
+const GESTOS = {
+  // el corazón siempre late; al bombear un dato late más rápido y más fuerte
+  corazon: (t, f, s) => {
+    const k = latido(t * (1.05 + 1.1 * f + (s.alerta ? 0.6 : 0))) * (0.022 + 0.07 * f)
+    return { e: [1 + k, 1 + k * 1.1, 1 + k * 0.8] }
+  },
+  // el estómago se retuerce (peristalsis) mientras digiere
+  estomago: (t, f) => ({
+    e: [1 + 0.05 * f * (0.5 + 0.5 * Math.sin(t * 7)), 1 + 0.05 * f * (0.5 + 0.5 * Math.sin(t * 7 + 1.6)), 1 + 0.03 * f],
+    r: 0.04 * f * Math.sin(t * 3.5),
+  }),
+  // el hígado se contrae en pulsos al filtrar
+  higado: (t, f) => { const k = 0.055 * f * Math.abs(Math.sin(t * 5)); return { e: [1 + k, 1 + k * 0.7, 1 + k] } },
+  // los riñones laten a ritmo de filtrado
+  rinones: (t, f) => { const k = 0.07 * f * Math.max(0, Math.sin(t * 8)); return { e: [1 + k, 1 + k, 1 + k] } },
+  // el cerebro pulsa al guardar o recordar
+  cerebro: (t, f) => { const k = 0.012 + 0.035 * f * (0.5 + 0.5 * Math.sin(t * 6)); return { e: [1 + k, 1 + k, 1 + k] } },
+}
+
+function animarOrganos(mallas, dt) {
+  const t = ahora()
+  const s = useStore.getState()
+  const dormido = s.sangre.durmiendo
+  for (const [id, nombre] of Object.entries(MALLA)) {
+    const m = mallas[nombre]
+    const base = m?.userData.base
+    if (!base) continue
+    const e = estadoDe(s, id, t)
+    const objetivo = !e.activo ? 0 : e.trabajando ? 1 : e.alerta ? 0.7 : 0
+    m.userData.fuerza += (objetivo - m.userData.fuerza) * Math.min(1, dt * 5)
+    const tt = dormido ? t * 0.45 : t
+    const g = e.activo ? GESTOS[id](tt, m.userData.fuerza, e) : { e: [1, 1, 1] }
+    m.scale.set(base.escala.x * g.e[0], base.escala.y * g.e[1], base.escala.z * g.e[2])
+    m.rotation.set(base.rot.x, base.rot.y, base.rot.z + (g.r ?? 0))
+    // en alerta el órgano tiembla
+    const temblor = e.alerta && e.activo ? 0.0025 * Math.sin(t * 55) : 0
+    m.position.set(base.pos.x + temblor, base.pos.y, base.pos.z + 0.004 * m.userData.fuerza)
+  }
+  // los pulmones respiran siempre (más rápido con inflamación, más lento al dormir)
+  const p = mallas.Pulmones
+  if (p?.userData.base) {
+    const ritmo = dormido ? 0.16 : 0.26 + 0.35 * s.sangre.inflamacion
+    const k = 0.022 * (0.5 - 0.5 * Math.cos(t * ritmo * Math.PI * 2))
+    p.scale.set(p.userData.base.escala.x * (1 + k), p.userData.base.escala.y * (1 + k * 0.6), p.userData.base.escala.z * (1 + k))
+  }
 }
 
 // Capa por encima de cada órgano: azul al trabajar, roja en alerta, gris si está apagado.
@@ -122,6 +192,8 @@ function Resalte({ id, malla, onClick }) {
   const [encima, setEncima] = useState(false)
   useEffect(() => { document.body.style.cursor = encima ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [encima])
   useFrame(() => {
+    // la capa sigue al órgano mientras se mueve
+    if (ref.current) { ref.current.position.copy(malla.position); ref.current.rotation.copy(malla.rotation); ref.current.scale.copy(malla.scale) }
     const t = ahora()
     const s = useStore.getState()
     const e = estadoDe(s, id, t)
@@ -134,8 +206,7 @@ function Resalte({ id, malla, onClick }) {
     mat.needsUpdate = true
   })
   return (
-    <mesh ref={ref} geometry={malla.geometry} material={mat} position={malla.position} quaternion={malla.quaternion}
-          scale={malla.scale} onClick={(e) => { e.stopPropagation(); onClick() }}
+    <mesh ref={ref} geometry={malla.geometry} material={mat} onClick={(e) => { e.stopPropagation(); onClick() }}
           onPointerOver={(e) => { e.stopPropagation(); setEncima(true) }} onPointerOut={() => setEncima(false)} />
   )
 }

@@ -1,4 +1,4 @@
-"""Embeddings locales: el "ADN" de cada recuerdo.
+﻿"""Embeddings locales: el "ADN" de cada recuerdo.
 
 Se usa un embedding léxico-conceptual ligero (sin descargas, sin GPU):
 1. Se normaliza el texto (minúsculas, sin tildes).
@@ -18,7 +18,7 @@ import unicodedata
 
 import numpy as np
 
-DIM = 768
+DIM_LEXICO = 768
 
 # Mapa de conceptos: raíz de palabra -> concepto canónico.
 CONCEPTOS: dict[str, str] = {
@@ -75,11 +75,11 @@ def conceptos(texto: str) -> list[str]:
 def _h(s: str) -> tuple[int, float]:
     d = hashlib.blake2b(s.encode("utf-8"), digest_size=8).digest()
     n = int.from_bytes(d, "little")
-    return n % DIM, 1.0 if (n >> 40) & 1 else -1.0
+    return n % DIM_LEXICO, 1.0 if (n >> 40) & 1 else -1.0
 
 
-def embed(texto: str) -> np.ndarray:
-    v = np.zeros(DIM, dtype=np.float32)
+def embed_lexico(texto: str) -> np.ndarray:
+    v = np.zeros(DIM_LEXICO, dtype=np.float32)
     norm = normalizar(texto)
     palabras = tokens(texto)
     # n-gramas de caracteres (robustos a conjugaciones)
@@ -99,6 +99,41 @@ def embed(texto: str) -> np.ndarray:
         v[idx] += 2.2 * s
     n = np.linalg.norm(v)
     return v / n if n > 0 else v
+
+
+# ---------------------------------------------------------------------- motor intercambiable
+# EMBEDDINGS=lexico (por defecto, sin descargas) | onnx (modelo neuronal multilingüe local).
+# Si se pide onnx y el modelo no está, se avisa y se usa el léxico: nunca se cae.
+_motor = None
+
+
+def motor():
+    global _motor
+    if _motor is None:
+        from .. import config
+        _motor = ("lexico", DIM_LEXICO, embed_lexico)
+        if config.EMBEDDINGS == "onnx":
+            try:
+                from .embeddings_onnx import EmbedderOnnx
+                e = EmbedderOnnx(config.MODELO_EMBEDDINGS_DIR)
+                _motor = ("onnx:" + e.nombre, e.dim, e.embed)
+            except Exception as err:  # modelo sin descargar, dependencias ausentes...
+                import logging
+                logging.getLogger("organismo.embeddings").warning(
+                    "Embeddings ONNX no disponibles (%s): uso el léxico.", err)
+    return _motor
+
+
+def nombre_motor() -> str:
+    return motor()[0]
+
+
+def DIM() -> int:  # noqa: N802 (se mantiene el nombre histórico)
+    return motor()[1]
+
+
+def embed(texto: str) -> np.ndarray:
+    return motor()[2](texto)
 
 
 def similitud(a: np.ndarray, b: np.ndarray) -> float:

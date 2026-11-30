@@ -8,6 +8,13 @@
       "port": 8000
     },
     {
+      "name": "backend-prueba",
+      "runtimeExecutable": "C:\\Users\\Usuario\\PROYECTOS\\PROYECTO-HACKA\\backend\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "C:\\Users\\Usuario\\PROYECTOS\\PROYECTO-HACKA\\backend", "--port", "8010"],
+      "env": { "DATABASE_URL": "memoria://", "MODO_LLM": "local" },
+      "port": 8010
+    },
+    {
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "C:\\Users\\Usuario\\PROYECTOS\\PROYECTO-HACKA\\frontend", "run", "dev"],

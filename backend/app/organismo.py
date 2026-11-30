@@ -42,7 +42,31 @@ class Organismo:
         self._lock = asyncio.Lock()
         self.stats = {"mensajes": 0, "toxinas": 0, "desechados": 0, "contagios": 0,
                       "contradicciones": 0, "suenos": 0}
+        self.almacen.reloj = self.ahora
+        self._restaurar_sangre()
         self.actualizar_hormonas(emitir=False)
+
+    # ------------------------------------------------------------------ sangre persistente
+    def _restaurar_sangre(self) -> None:
+        """Tras un reinicio, la sangre recuerda la confianza de cada fuente y su inflamación."""
+        guardada = self.almacen.cargar_sangre()
+        if not guardada:
+            return
+        s = self.sangre
+        s.inflamacion = float(guardada.get("inflamacion", 0.0))
+        s.confianza_fuente.update(guardada.get("confianza_fuente", {}))
+        s.confianza_origen.update(guardada.get("confianza_origen", {}))
+        self.reloj_offset = float(guardada.get("reloj_offset", 0.0))
+        self.stats.update({k: v for k, v in guardada.get("stats", {}).items() if k in self.stats})
+
+    def _guardar_sangre(self) -> None:
+        s = self.sangre
+        estado = {"inflamacion": round(s.inflamacion, 4), "confianza_fuente": s.confianza_fuente,
+                  "confianza_origen": s.confianza_origen, "reloj_offset": self.reloj_offset, "stats": self.stats}
+        if estado != getattr(self, "_sangre_guardada", None):  # solo si cambió algo
+            self.almacen.guardar_sangre(estado)
+            self._sangre_guardada = {**estado, "confianza_fuente": dict(s.confianza_fuente),
+                                     "confianza_origen": dict(s.confianza_origen), "stats": dict(self.stats)}
 
     # ------------------------------------------------------------------ utilidades
     def ahora(self) -> float:
@@ -56,6 +80,7 @@ class Organismo:
         activos = self.almacen.todos(["sano"])
         self.sangre.presion = round(self.almacen.tokens_activos() / config.CAPACIDAD_TOKENS, 3)
         self.sangre.fatiga = round(sum(1 for r in activos if r.zona == "hipocampo") / config.CAPACIDAD_HIPOCAMPO, 3)
+        self._guardar_sangre()
         if emitir:
             self.bus.emitir("hormonas", **self.sangre.snapshot(), metricas=self.metricas(),
                             organos=[o.info() for o in self.organos.values()], dias=round(self.reloj_offset / 86400, 1))
@@ -289,6 +314,7 @@ class Organismo:
 
     def reiniciar(self) -> None:
         self.almacen.reiniciar()
+        self._sangre_guardada = None
         self.sangre.reiniciar()
         self.reloj_offset = 0
         self.agente.historial.clear()

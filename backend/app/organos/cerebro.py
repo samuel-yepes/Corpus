@@ -48,6 +48,7 @@ class Cerebro(Organo):
         self.almacen.agregar(r)
         if viejo is not None:
             viejo.estado = "historico"
+            viejo.valido_hasta = ahora  # tiempo del mundo: dejó de ser cierto cuando llegó el dato nuevo
             r.reemplaza_a = viejo.id
             self.almacen.actualizar(viejo, f"reemplazado por {r.id} (dato más reciente)")
             self.almacen.actualizar(r, f"actualiza a {viejo.id}")
