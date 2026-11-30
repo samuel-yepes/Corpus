@@ -12,7 +12,7 @@ import { useStore } from './store'
 import CuerpoImagen from './ui/CuerpoImagen'
 import Cuerpo3D from './ui/Cuerpo3D'
 import Sidebar from './ui/Sidebar'
-import { Cabecera, DatoClave, MemoriaCard, QuePasa, RecorridoMini } from './ui/PanelesDemo'
+import { Cabecera, DatoClave, GrafoCard, MemoriaCard, QuePasa, RecorridoMini } from './ui/PanelesDemo'
 import './demo2.css'
 import './inicio.css'
 import Inicio from './ui/Inicio'
@@ -61,6 +61,7 @@ export default function App() {
                 <div className="halo" />
                 {!USAR_3D && (USAR_2D ? <CuerpoImagen /> : <Cuerpo3D />)}
                 <DatoClave />
+                <GrafoCard />
                 <Ficha />
               </main>
               <aside className="col-info">

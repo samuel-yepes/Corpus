@@ -25,9 +25,13 @@ class Agente:
         bus.emitir("consulta", accion="inicio", pregunta=pregunta)
         await self.org.pausa(0.9)
         top, historicos = self.org.cerebro.recuperar(pregunta)
+        cerebro = self.org.cerebro
         bus.emitir("consulta", accion="recuperados",
                    ids=[r.id for r, _ in top], historicos=[r.id for r in historicos],
-                   puntajes={r.id: round(s, 3) for r, s in top})
+                   puntajes={r.id: round(s, 3) for r, s in top},
+                   # fase 2: energía del grafo y recuerdos que llegaron por asociación
+                   activacion=self.org.almacen.grafo.ultima_activacion,
+                   asociados=sorted(getattr(cerebro, "por_asociacion", set())))
         if top:
             self.org.cerebro.log(f"Recuerdo {len(top)} dato(s) relevantes de la memoria sana.", "info")
         else:

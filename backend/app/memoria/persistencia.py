@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-TABLAS = ("recuerdos", "anticuerpos", "eventos", "benchmarks", "sangre")
+TABLAS = ("recuerdos", "anticuerpos", "aristas", "eventos", "benchmarks", "sangre")
 _TIPOS_SQLITE = {"str": "TEXT", "float": "REAL", "int": "INTEGER", "bool": "INTEGER"}
 _TIPOS_PG = {"str": "TEXT", "float": "DOUBLE PRECISION", "int": "INTEGER", "bool": "BOOLEAN"}
 
@@ -52,6 +52,9 @@ class PersistenciaNula:
     def guardar_benchmark(self, resultado: dict) -> None: ...
     def guardar_sangre(self, estado: dict) -> None: ...
     def cargar_sangre(self) -> dict | None: return None
+    def guardar_aristas(self, filas: list[dict]) -> None: ...
+    def borrar_aristas(self, ids: list[str]) -> None: ...
+    def cargar_aristas(self) -> list[dict]: return []
     def consultar_tabla(self, tabla: str, limite: int = 500) -> list[dict]: return []
     def info(self) -> dict: return {}
     def reiniciar(self) -> None: ...
@@ -91,6 +94,8 @@ class PersistenciaSQLite(PersistenciaNula):
             CREATE TABLE IF NOT EXISTS eventos (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, organo TEXT, nivel TEXT, texto TEXT);
             CREATE TABLE IF NOT EXISTS benchmarks (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, resultado TEXT);
             CREATE TABLE IF NOT EXISTS sangre (clave TEXT PRIMARY KEY, valor TEXT, ts REAL);
+            CREATE TABLE IF NOT EXISTS aristas (id TEXT PRIMARY KEY, a TEXT, b TEXT, tipos TEXT, refuerzo REAL,
+                                                usos INTEGER, actualizado REAL);
         """)
         db.commit()
 
@@ -132,10 +137,25 @@ class PersistenciaSQLite(PersistenciaNula):
         filas = list(self._db.execute("SELECT clave, valor FROM sangre"))
         return {f["clave"]: json.loads(f["valor"]) for f in filas} or None
 
+    def guardar_aristas(self, filas):
+        self._db.executemany(
+            "INSERT OR REPLACE INTO aristas (id, a, b, tipos, refuerzo, usos, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [(d["id"], d["a"], d["b"], json.dumps(d["tipos"]), d["refuerzo"], d["usos"], d["actualizado"]) for d in filas])
+        self._db.commit()
+
+    def borrar_aristas(self, ids):
+        if ids:
+            self._db.executemany("DELETE FROM aristas WHERE id = ?", [(i,) for i in ids])
+            self._db.commit()
+
+    def cargar_aristas(self):
+        return [dict(f) for f in self._db.execute("SELECT * FROM aristas")]
+
     def consultar_tabla(self, tabla, limite=500):
         if tabla not in TABLAS:
             return []
-        orden = {"recuerdos": "creado DESC", "anticuerpos": "creado DESC", "sangre": "clave"}.get(tabla, "id DESC")
+        orden = {"recuerdos": "creado DESC", "anticuerpos": "creado DESC", "sangre": "clave",
+                 "aristas": "actualizado DESC"}.get(tabla, "id DESC")
         filas = []
         for f in self._db.execute(f"SELECT * FROM {tabla} ORDER BY {orden} LIMIT ?", (limite,)):
             d = dict(f)
@@ -156,7 +176,8 @@ class PersistenciaSQLite(PersistenciaNula):
                 "conteo": conteo, "esquema": esquema, "recuerdos_por_estado": estados}
 
     def reiniciar(self):
-        self._db.executescript("DELETE FROM recuerdos; DELETE FROM anticuerpos; DELETE FROM eventos; DELETE FROM sangre;")
+        self._db.executescript("DELETE FROM recuerdos; DELETE FROM anticuerpos; DELETE FROM eventos; DELETE FROM sangre; "
+                               "DELETE FROM aristas;")
         self._db.commit()
 
 
@@ -199,6 +220,10 @@ class PersistenciaPostgres(PersistenciaNula):
         self._ex("CREATE TABLE IF NOT EXISTS eventos (id BIGSERIAL PRIMARY KEY, ts DOUBLE PRECISION, organo TEXT, nivel TEXT, texto TEXT)")
         self._ex("CREATE TABLE IF NOT EXISTS benchmarks (id BIGSERIAL PRIMARY KEY, ts DOUBLE PRECISION, resultado JSONB)")
         self._ex("CREATE TABLE IF NOT EXISTS sangre (clave TEXT PRIMARY KEY, valor JSONB, ts DOUBLE PRECISION)")
+        self._ex("CREATE TABLE IF NOT EXISTS aristas (id TEXT PRIMARY KEY, a TEXT, b TEXT, tipos JSONB, "
+                 "refuerzo DOUBLE PRECISION, usos INTEGER, actualizado DOUBLE PRECISION)")
+        self._ex("CREATE INDEX IF NOT EXISTS idx_aristas_a ON aristas(a)")
+        self._ex("CREATE INDEX IF NOT EXISTS idx_aristas_b ON aristas(b)")
 
     def cargar(self):
         def filas(tabla):
@@ -238,10 +263,26 @@ class PersistenciaPostgres(PersistenciaNula):
     def cargar_sangre(self):
         return {f["clave"]: f["valor"] for f in self._ex("SELECT clave, valor FROM sangre")} or None
 
+    def guardar_aristas(self, filas):
+        for d in filas:
+            self._ex("INSERT INTO aristas (id, a, b, tipos, refuerzo, usos, actualizado) "
+                     "VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET "
+                     "tipos = EXCLUDED.tipos, refuerzo = EXCLUDED.refuerzo, usos = EXCLUDED.usos, "
+                     "actualizado = EXCLUDED.actualizado",
+                     (d["id"], d["a"], d["b"], json.dumps(d["tipos"]), d["refuerzo"], d["usos"], d["actualizado"]))
+
+    def borrar_aristas(self, ids):
+        if ids:
+            self._ex("DELETE FROM aristas WHERE id = ANY(%s)", (list(ids),))
+
+    def cargar_aristas(self):
+        return [dict(d) for d in self._ex("SELECT * FROM aristas")]
+
     def consultar_tabla(self, tabla, limite=500):
         if tabla not in TABLAS:
             return []
-        orden = {"recuerdos": "creado DESC", "anticuerpos": "creado DESC", "sangre": "clave"}.get(tabla, "id DESC")
+        orden = {"recuerdos": "creado DESC", "anticuerpos": "creado DESC", "sangre": "clave",
+                 "aristas": "actualizado DESC"}.get(tabla, "id DESC")
         filas = []
         for d in self._ex(f"SELECT * FROM {tabla} ORDER BY {orden} LIMIT %s", (limite,)):
             d = dict(d)
@@ -260,4 +301,4 @@ class PersistenciaPostgres(PersistenciaNula):
                 "recuerdos_por_estado": estados}
 
     def reiniciar(self):
-        self._ex("TRUNCATE recuerdos, anticuerpos, eventos, sangre")
+        self._ex("TRUNCATE recuerdos, anticuerpos, eventos, sangre, aristas")

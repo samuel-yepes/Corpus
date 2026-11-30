@@ -1,11 +1,12 @@
 // Piezas del área principal de la demo: cabecera con fases, "¿Qué está pasando?",
 // recorrido del dato, memoria y dato clave.
 import { useState } from 'react'
-import { Archive, Ban, Brain, Check, ChartColumn, Database, FlaskConical, Funnel, Heart, House, Inbox, Lightbulb,
+import { ChevronDown, Network, Archive, Ban, Brain, Check, ChartColumn, Database, FlaskConical, Funnel, Heart, House, Inbox, Lightbulb,
   Moon, RotateCcw, Scissors, ShieldCheck, X, Zap, ExclamationMark, Minus, FastForward } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../store'
 import { colorRecuerdo } from '../three/Neuronas'
+import GrafoMemoria from './GrafoMemoria'
 
 const ORGANOS = [
   { id: 'boca', t: 'Boca', Ico: Inbox }, { id: 'estomago', t: 'Estómago', Ico: Scissors },
@@ -227,6 +228,20 @@ export function MemoriaCard() {
             <label className="interruptor"><input type="checkbox" checked={circulacion} onChange={() => api.alternar('circulacion')} /><span /></label></li>
         </ul>
       )}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------- grafo de memoria (fase 2)
+export function GrafoCard() {
+  const [abierto, setAbierto] = useState(true)
+  return (
+    <section className={`card grafo-card ${abierto ? '' : 'cerrado'}`}>
+      <header onClick={() => setAbierto(!abierto)} title={abierto ? 'Minimizar' : 'Ver el grafo'}>
+        <span className="cp-ico azul"><Network size={17} /></span><h3>Grafo de memoria</h3>
+        <ChevronDown size={16} className="gc-flecha" />
+      </header>
+      {abierto && <GrafoMemoria />}
     </section>
   )
 }

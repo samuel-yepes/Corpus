@@ -40,6 +40,7 @@ const inicial = {
   traza: null, // lo que está pasando ahora mismo (panel «Qué está pasando»)
   paso: 1.6, // segundos que el dato pasa en cada órgano (ritmo de la animación)
   veredictos: [], // decisiones recientes de los órganos, para mostrarlas junto al órgano
+  activacion: null, // fase 2: { energia: {id: 0..1}, asociados: [ids], ts } de la última pregunta
 }
 
 // ---------------------------------------------------------------- traza (recorrido explicado)
@@ -104,6 +105,7 @@ export const useStore = create((set, get) => ({
         // solo los recuerdos realmente relevantes (mismo umbral que usa el agente para responder)
         const relevantes = e.ids.filter((id) => (e.puntajes?.[id] ?? 0) >= 0.3)
         set({ traza: { ...tr, usados: [...relevantes, ...(e.historicos || [])].map((id) => rs[id]).filter(Boolean) } })
+        if (e.activacion) set({ activacion: { energia: e.activacion, asociados: e.asociados || [], ts: Date.now() } })
       } else if (tr?.tipo === 'pregunta') set({ traza: { ...tr, respuesta: e.respuesta, comprometida: e.comprometida } })
     }
     if (e.t === 'sueno') {

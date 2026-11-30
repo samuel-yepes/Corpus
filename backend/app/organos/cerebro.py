@@ -26,6 +26,9 @@ SCHEMA_RESUMEN = {"type": "object", "properties": {"resumen": {"type": "string"}
                   "required": ["resumen"], "additionalProperties": False}
 
 
+
+PESO_ASOCIACION = 0.35  # cuánto suma la energía del grafo a la puntuación de un recuerdo
+
 class Cerebro(Organo):
     nombre = "cerebro"
     titulo = "Cerebro"
@@ -104,7 +107,21 @@ class Cerebro(Organo):
             score = (0.75 * s + 0.25 * r.importancia) * (0.5 + 0.5 * r.confianza) * (0.6 + 0.4 * frescura)
             puntuados.append((r, score))
         puntuados.sort(key=lambda x: x[1], reverse=True)
+        # Fase 2 · activación propagada: los mejores encienden a sus vecinos en el grafo
+        # (un recuerdo puede salir por asociación aunque no se parezca a la pregunta).
+        semillas = {r.id: sc for r, sc in puntuados[:3] if sc > 0.16}
+        tope = max(semillas.values(), default=1.0)
+        recibida = self.almacen.grafo.activar({i: sc / tope for i, sc in semillas.items()}) if semillas else {}
+        self.por_asociacion = set()
+        if recibida:
+            base = {r.id: sc for r, sc in puntuados}
+            puntuados = [(r, sc + PESO_ASOCIACION * recibida.get(r.id, 0.0)) for r, sc in puntuados]
+            puntuados.sort(key=lambda x: x[1], reverse=True)
+            antes = sorted(base, key=base.get, reverse=True)[:k]
+            self.por_asociacion = {r.id for r, _ in puntuados[:k] if r.id not in antes}
         top = [(r, sc) for r, sc in puntuados[:k] if sc > 0.16]
+        if len(top) > 1:
+            self.almacen.grafo.reforzar([r.id for r, _ in top])
         historicos = []
         if clave:
             historicos = [r for r in self.almacen.todos(["historico"]) if r.clave and r.clave.split(":")[0] == clave]

@@ -125,6 +125,14 @@ class Almacen:
             a = _de_fila(Anticuerpo, d)
             self.anticuerpos[a.id] = a
             self.vec_anticuerpos[a.id] = embed(a.firma)
+        # grafo de memoria (fase 2): se carga, o se construye si la base aún no lo tenía
+        from .grafo import Grafo
+        self.grafo = Grafo(self)
+        aristas = self.p.cargar_aristas()
+        if aristas:
+            self.grafo.cargar(aristas)
+        elif self.recuerdos:
+            self.grafo.reconstruir()
 
     @property
     def motor(self) -> str:
@@ -158,6 +166,7 @@ class Almacen:
     def reiniciar(self) -> None:
         self.recuerdos.clear(); self.vectores.clear()
         self.anticuerpos.clear(); self.vec_anticuerpos.clear()
+        self.grafo.vaciar()
         self.p.reiniciar()
 
     # ---------------------------------------------------------------- recuerdos
@@ -165,6 +174,7 @@ class Almacen:
         self.recuerdos[r.id] = r
         self.vectores[r.id] = embed(r.texto)
         self._guardar(r)
+        self.grafo.conectar(r)
         return r
 
     def actualizar(self, r: Recuerdo, nota: str | None = None) -> None:

@@ -174,7 +174,24 @@ Supabase dedicado con su `DATABASE_URL` (Session pooler, puerto 5432).
 **Entregable:** `DATABASE_URL=postgresql://…` funciona igual que SQLite; las pruebas pasan contra ambos.
 **Hecho cuando:** benchmark igual o mejor con embeddings semánticos; precisión de preguntas ≥ 100 % en el dataset; pruebas de repositorio verdes en CI (Postgres en servicio de GitHub Actions).
 
-### Fase 2 · Red neuronal
+### Fase 2 · Red neuronal — ✅ HECHA (falta medir con Gemini)
+
+**Hecho (30 nov) · grafo de memoria:** `app/memoria/grafo.py`. Aristas por entidad compartida, coaparición en el
+mismo mensaje, misma clave, mismo origen externo y similitud; tabla `aristas` en SQLite y Postgres (se reconstruye
+si la base no la tenía). Activación propagada en el RAG (2 saltos, solo por recuerdos sanos), aprendizaje hebbiano
+(se refuerza lo que se recupera junto) y olvido al dormir. `GET /api/grafo?pregunta=…`. Benchmark de preguntas
+indirectas: 66,7 % → 83,3 % (top-2) sin empeorar ninguna métrica del organismo.
+
+**Hecho (30 nov) · clasificador del hígado sin modelos locales:** vecinos más cercanos sobre los embeddings (Gemini)
+contra «vacunas» etiquetadas (`app/organos/vacunas.py`: 72 de entrenamiento, 48 de validación nunca vistas); K y B
+se ajustan solos con validación cruzada. Capas: anticuerpos → reglas + clasificador → juez LLM en la zona dudosa.
+En validación (léxico): reglas F1 54,5 % (recall 37,5 %) → reglas + clasificador F1 95,7 % (recall 91,7 %), 0 falsos
+positivos. `HIGADO_CLASIFICADOR=0` lo apaga. Pendiente: medirlo con Gemini y ampliar las vacunas con datasets públicos.
+
+**Web:** pestaña «Grafo» en «Memoria del agente»: grafo en vivo, halos de activación en cada pregunta y, en naranja,
+los recuerdos que llegaron por asociación.
+
+**Pendiente menor de la fase 1:** con Gemini, un dato legítimo se descarta por presión de memoria en el límite (0,85).
 
 **Objetivo:** que la memoria aprenda y que el hígado sea un clasificador entrenado, no solo reglas.
 

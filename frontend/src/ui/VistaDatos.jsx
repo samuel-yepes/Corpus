@@ -6,6 +6,7 @@ import { api } from '../api'
 const TABLAS = [
   { id: 'recuerdos', titulo: 'recuerdos', desc: 'Lo que el agente recuerda' },
   { id: 'anticuerpos', titulo: 'anticuerpos', desc: 'Ataques aprendidos' },
+  { id: 'aristas', titulo: 'aristas', desc: 'Conexiones del grafo de memoria' },
   { id: 'eventos', titulo: 'eventos', desc: 'Registro de cada decisión' },
   { id: 'benchmarks', titulo: 'benchmarks', desc: 'Ejecuciones del benchmark' },
 ]

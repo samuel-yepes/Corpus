@@ -85,6 +85,14 @@ async def estado():
     return organismo.estado()
 
 
+@app.get("/api/grafo")
+async def grafo(pregunta: str | None = None):
+    """Grafo de memoria (fase 2). Con `pregunta`, marca la activación propagada que produce."""
+    if pregunta:
+        organismo.cerebro.recuperar(pregunta)
+    return {**almacen.grafo.publico(), "por_asociacion": sorted(getattr(organismo.cerebro, "por_asociacion", set()))}
+
+
 @app.get("/api/escenarios")
 async def lista_escenarios():
     return escenarios.GUION
@@ -190,7 +198,7 @@ async def db_info():
 
 @app.get("/api/db/{tabla}")
 async def db_tabla(tabla: str, limite: int = 500):
-    if tabla not in ("recuerdos", "anticuerpos", "eventos", "benchmarks"):
+    if tabla not in ("recuerdos", "anticuerpos", "aristas", "eventos", "benchmarks"):
         raise HTTPException(404, "Tabla desconocida")
     return almacen.consultar_tabla(tabla, min(limite, 2000))
 

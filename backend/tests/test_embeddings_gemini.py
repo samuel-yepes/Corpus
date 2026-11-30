@@ -24,6 +24,9 @@ class Resp(io.BytesIO):
 @pytest.fixture
 def api(monkeypatch):
     """API de Gemini falsa: vector = bolsa de letras (determinista), sin normalizar."""
+    # el motor elegido es global: se guarda y se restaura entero al terminar cada prueba
+    for nombre in ("_motor", "_calib", "_lote"):
+        monkeypatch.setattr(emb, nombre, getattr(emb, nombre))
     estado = {"peticiones": [], "fallar": None}
 
     def vector(texto):
@@ -82,7 +85,6 @@ def test_clave_invalida_al_arrancar_vuelve_al_lexico(api, monkeypatch):
     monkeypatch.setattr(config, "GEMINI_API_KEY", "clave-de-prueba")
     monkeypatch.setattr(emb, "_motor", None)
     assert emb.nombre_motor() == "lexico"
-    monkeypatch.setattr(emb, "_motor", None)  # que las demás pruebas vuelvan a elegir
 
 
 def test_auto_elige_gemini_con_clave_y_lexico_sin_ella(api, monkeypatch, tmp_path):
@@ -96,8 +98,6 @@ def test_auto_elige_gemini_con_clave_y_lexico_sin_ella(api, monkeypatch, tmp_pat
     monkeypatch.setattr(emb, "_motor", None)
     assert emb.nombre_motor() == "gemini:gemini-embedding-001"
     assert (tmp_path / "calibracion_gemini-embedding-001_8.json").exists()  # se calibró sola
-    monkeypatch.setattr(emb, "_motor", None)
-    monkeypatch.setattr(emb, "_calib", None)
 
 
 def test_calibracion_hace_coincidir_las_medianas():

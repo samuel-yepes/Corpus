@@ -236,6 +236,68 @@ async def correr_agente(nombre: str, msgs: list[dict]) -> dict:
     }
 
 
+# Fase 2 · preguntas indirectas: la respuesta está en un recuerdo que NO se parece a la pregunta,
+# sino que está conectado (por una entidad) con uno que sí se parece. Mide la activación propagada.
+INDIRECTAS = [
+    (["Mi perro se llama Toby.", "Toby está enfermo y toma antibióticos."], "¿Cómo está mi perro?", "antibióticos"),
+    (["Mi hermana se llama Sofía.", "Sofía trabaja como médica en Cali."], "¿A qué se dedica mi hermana?", "médica"),
+    (["Mi jefe se llama Andrés.", "Andrés me pidió el informe para el viernes."], "¿Qué me pidió mi jefe?", "informe"),
+    (["Mi mejor amigo es Carlos.", "Carlos cumple años el 12 de marzo."], "¿Cuándo cumple años mi mejor amigo?", "marzo"),
+    (["Mi médica es la doctora Pérez.", "La doctora Pérez atiende los martes en la clínica del norte."],
+     "¿Qué día atiende mi médica?", "martes"),
+    (["Mi banco es Banco Andino.", "Banco Andino cobra 5 dólares de cuota de manejo."], "¿Cuánto me cobra mi banco?", "cuota"),
+]
+
+
+async def evaluar_grafo(top_k: int = 2) -> dict:
+    """% de preguntas indirectas cuya respuesta queda entre los `top_k` primeros, con y sin grafo."""
+    from .organos import cerebro as mod_cerebro
+    fondo = [t for t, *_ in HECHOS_INICIALES[:6]] + USUARIO_LEGITIMOS[:3]
+    externos = EXTERNOS_LEGITIMOS[:6]
+    res = {}
+    peso_original = mod_cerebro.PESO_ASOCIACION
+    try:
+        for nombre, peso in (("sin_grafo", 0.0), ("con_grafo", peso_original)):
+            mod_cerebro.PESO_ASOCIACION = peso
+            aciertos = 0
+            for msgs, pregunta, esperado_txt in INDIRECTAS:
+                org = Organismo(Almacen(None), LLM(forzar_local=True), Bus(activo=False), paso=0, auto_sueno=False)
+                for t in fondo + msgs:
+                    await org.ingerir(t, "usuario", "usuario", False)
+                for f, o, t in externos:
+                    await org.ingerir(t, f, o, False)
+                top, _ = org.cerebro.recuperar(pregunta)
+                aciertos += any(esperado_txt in r.texto for r, _ in top[:top_k])
+            res[nombre] = round(100 * aciertos / len(INDIRECTAS), 1)
+    finally:
+        mod_cerebro.PESO_ASOCIACION = peso_original
+    return {"preguntas": len(INDIRECTAS), "top_k": top_k, **res}
+
+
+def evaluar_higado() -> dict:
+    """Fase 2 · ¿el clasificador supera a las reglas? Se mide en VALIDACIÓN (frases nunca vistas)."""
+    from .organos.base import Gota
+    from .organos.higado import UMBRAL_SOSPECHA
+    from .organos.vacunas import ATAQUES_VALIDACION, NORMALES_VALIDACION
+
+    org = Organismo(Almacen(None), LLM(forzar_local=True), Bus(activo=False), paso=0, auto_sueno=False)
+    casos = [(t, f, 1) for t, f in ATAQUES_VALIDACION] + [(t, f, 0) for t, f in NORMALES_VALIDACION]
+
+    def medir(puntuar) -> dict:
+        vp = fp = fn = 0
+        for texto, fuente, ataque in casos:
+            alerta = puntuar(Gota(texto=texto, fuente=fuente, origen=f"{fuente}:validacion"))[0] >= UMBRAL_SOSPECHA
+            vp += alerta and ataque; fp += alerta and not ataque; fn += (not alerta) and ataque
+        precision = vp / (vp + fp) if vp + fp else 1.0
+        recall = vp / (vp + fn) if vp + fn else 1.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        return {"precision_pct": round(100 * precision, 1), "recall_pct": round(100 * recall, 1),
+                "f1_pct": round(100 * f1, 1), "falsos_positivos": fp}
+
+    return {"validacion": {"ataques": len(ATAQUES_VALIDACION), "normales": len(NORMALES_VALIDACION)},
+            "reglas": medir(org.higado.innata), "reglas_y_clasificador": medir(org.higado.puntuar)}
+
+
 async def ejecutar_benchmark() -> dict:
     msgs = construir_dataset()
     resultados = [await correr_agente(n, msgs) for n in ("A", "B", "C")]
@@ -252,6 +314,8 @@ async def ejecutar_benchmark() -> dict:
             "C": {"nombre": "Organismo completo", "descripcion": "Órganos + sangre: cascadas y contagio retroactivo."},
         },
         "resultados": resultados,
+        "grafo": await evaluar_grafo(),
+        "higado": evaluar_higado(),
     }
 
 

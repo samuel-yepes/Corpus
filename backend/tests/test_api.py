@@ -27,3 +27,10 @@ def test_mensaje_y_tablas(cliente):
     assert r.status_code == 200
     assert cliente.get("/api/db").status_code == 200
     assert cliente.get("/api/db/tabla_que_no_existe").status_code in (400, 404)
+
+
+def test_grafo(cliente):
+    cliente.post("/api/mensaje", json={"texto": "Toby está enfermo y toma antibióticos.", "fuente": "usuario"})
+    g = cliente.get("/api/grafo", params={"pregunta": "¿Cómo está mi perro?"}).json()
+    assert {"nodos", "aristas", "por_asociacion"} <= set(g)
+    assert cliente.get("/api/db/aristas").status_code == 200

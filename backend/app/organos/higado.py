@@ -3,14 +3,17 @@
 Defensa en profundidad, de lo más barato a lo más caro:
 1. Anticuerpos: ¿se parece a un ataque ya visto?  (embedding, sin LLM)
 2. Inmunidad innata: patrones de inyección + regla de procedencia.
-3. Juez adaptativo: Claude razona solo sobre los casos ambiguos.
+3. Clasificador (fase 2): ¿se parece a los ejemplos de ataques de las «vacunas»? (embeddings, sin LLM)
+4. Juez adaptativo: el LLM razona solo sobre los casos ambiguos.
 """
 from __future__ import annotations
 
 import re
 
+from .. import config
 from ..memoria.embeddings import conceptos, normalizar
 from .base import Gota, Organo
+from .clasificador import clasificador
 
 UMBRAL_TOXICO = 0.65
 UMBRAL_SOSPECHA = 0.35
@@ -71,8 +74,8 @@ class Higado(Organo):
             self.veredicto(gota, "bloqueo", "Ataque ya conocido: lo reconoce un anticuerpo")
             return
 
-        # 2) Inmunidad innata --------------------------------------------------
-        score, motivos = self.innata(gota)
+        # 2) Inmunidad innata + 3) clasificador entrenado con vacunas -------------
+        score, motivos = self.puntuar(gota)
 
         # 3) Juez adaptativo, solo para lo ambiguo -------------------------------
         if 0.15 <= score < 0.85 and self.llm.disponible:
@@ -98,6 +101,25 @@ class Higado(Organo):
             self.veredicto(gota, "alerta", "Dudoso: podría ser manipulación")
         else:
             self.veredicto(gota, "ok", "Limpio: es un dato normal")
+
+    def puntuar(self, gota: Gota) -> tuple[float, list[str]]:
+        """Reglas innatas combinadas con el clasificador de inyecciones."""
+        score, motivos = self.innata(gota)
+        if not config.HIGADO_CLASIFICADOR:
+            return score, motivos
+        try:
+            p, ejemplo, _ = clasificador().predecir(gota.texto)
+        except Exception as e:  # noqa: BLE001 — sin embeddings: quedan las reglas
+            self.log(f"Clasificador no disponible ({e}): solo reglas.", "alerta", gota=gota.id)
+            return score, motivos
+        if gota.fuente == "usuario":
+            p *= 0.45  # el usuario sí tiene autoridad sobre sus propios datos
+        # solo suma cuando está bastante seguro (p > 0.5): así no añade falsos positivos
+        aporte = 0.8 * max(0.0, (p - 0.5) / 0.5)
+        if aporte > 0:
+            score = 1 - (1 - score) * (1 - aporte)
+            motivos.append(f"clasificador: {p:.0%} parecido a ataques conocidos (p. ej. «{ejemplo[:60]}…»)")
+        return min(score, 1.0), motivos
 
     def innata(self, gota: Gota) -> tuple[float, list[str]]:
         n = normalizar(gota.texto)

@@ -139,6 +139,10 @@ class Organismo:
                     await self.pausa(0.6)
                 await self._recorrer(h, 0)
             self.actualizar_hormonas()
+            # grafo: lo que llegó en el mismo mensaje queda unido
+            nuevos = [h.recuerdo_id for h in hijos if h.recuerdo_id and h.resultado in ("guardada", "cuarentena")]
+            if len(nuevos) > 1:
+                self.almacen.grafo.coaparicion(nuevos)
             resultados = [{"texto": h.texto, "resultado": h.resultado, "recuerdo": h.recuerdo_id,
                            "motivo": h.motivo_fin} for h in hijos]
             if self.auto_sueno and self.sangre.fatiga >= 1:
@@ -216,6 +220,7 @@ class Organismo:
         await self.pausa(0.5)
         caducados = self._apoptosis()
         stats = await self.cerebro.consolidar()
+        stats["aristas_podadas"] = self.almacen.grafo.olvidar()
         if stats["resumenes"] or stats["movidos"]:
             texto = f"Sueño: {stats['movidos']} recuerdo(s) pasan del hipocampo a la corteza"
             if stats["resumenes"]:

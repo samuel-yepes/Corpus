@@ -47,6 +47,9 @@ LLM_REINTENTOS = int(os.getenv("LLM_REINTENTOS", "3"))       # intentos ante 429
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "25"))          # segundos por petición
 LLM_CACHE = int(os.getenv("LLM_CACHE", "512"))               # juicios repetidos en memoria (0 = sin caché)
 
+# --- Hígado: clasificador de inyecciones entrenado con ejemplos (fase 2, sin modelos locales)
+HIGADO_CLASIFICADOR = os.getenv("HIGADO_CLASIFICADOR", "1").lower() not in ("0", "no", "false")
+
 # --- Ritmo de la animación -------------------------------------------------
 # Segundos que el backend espera entre órgano y órgano (para que el 3D se vea).
 PASO_SEG = float(os.getenv("PASO_SEG", "1.6"))

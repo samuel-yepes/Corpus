@@ -25,6 +25,7 @@ export const api = {
   escenarios: () => fetch('/api/escenarios').then((r) => r.json()),
   db: () => fetch('/api/db').then((r) => r.json()),
   tabla: (t) => fetch(`/api/db/${t}`).then((r) => r.json()),
+  grafo: () => fetch('/api/grafo').then((r) => r.json()),
 }
 
 export function conectar() {
