@@ -19,7 +19,7 @@ from typing import Iterable
 
 import numpy as np
 
-from .embeddings import DIM, contar_tokens, embed, similitud
+from .embeddings import DIM, contar_tokens, embed, precargar, similitud
 from .persistencia import TABLAS, PersistenciaNula, PersistenciaSQLite  # noqa: F401  (TABLAS se reexporta)
 
 ESTADOS_ACTIVOS = {"sano"}
@@ -116,6 +116,7 @@ class Almacen:
         self.vec_anticuerpos: dict[str, np.ndarray] = {}
         self.p.preparar(Recuerdo, Anticuerpo, DIM())
         filas_r, filas_a = self.p.cargar()
+        precargar([d.get("texto") or "" for d in filas_r] + [d.get("firma") or "" for d in filas_a])
         for d in filas_r:
             r = _de_fila(Recuerdo, d)
             self.recuerdos[r.id] = r

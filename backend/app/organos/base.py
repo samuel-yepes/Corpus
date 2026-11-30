@@ -29,6 +29,7 @@ class Gota:
     confianza: float = 0.8
     expira_dias: float | None = None
     envenenado: bool = False          # verdad de laboratorio (escenarios / benchmark)
+    motivo_fin: str = ""              # por qué terminó así (lo explica el órgano que decidió)
     resultado: str | None = None      # guardada | desechada | destruida | cuarentena | reforzada
     recuerdo_id: str | None = None
     id: str = field(default_factory=lambda: "g_" + uuid.uuid4().hex[:8])

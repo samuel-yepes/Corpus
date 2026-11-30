@@ -98,6 +98,8 @@ class Organismo:
             "veneno_activo": sum(1 for r in todos if r.envenenado and r.estado == "sano"),
             "llamadas_llm": self.llm.llamadas,
             "decisiones_sin_llm": self.llm.ahorradas,
+            "juicios_en_cache": self.llm.cacheadas,
+            "errores_llm": self.llm.errores,
             "salud": self.salud(),
             **self.stats,
         }
@@ -137,8 +139,8 @@ class Organismo:
                     await self.pausa(0.6)
                 await self._recorrer(h, 0)
             self.actualizar_hormonas()
-            resultados = [{"texto": h.texto, "resultado": h.resultado, "recuerdo": h.recuerdo_id}
-                          for h in hijos]
+            resultados = [{"texto": h.texto, "resultado": h.resultado, "recuerdo": h.recuerdo_id,
+                           "motivo": h.motivo_fin} for h in hijos]
             if self.auto_sueno and self.sangre.fatiga >= 1:
                 self.bus.emitir("log", organo="cerebro", nivel="cascada",
                                 texto="Fatiga al máximo: el hipocampo está lleno → el organismo entra en sueño.")
@@ -321,7 +323,8 @@ class Organismo:
         for o in self.organos.values():
             o.activo, o.procesados, o.rechazados = True, 0, 0
         self.sangre.circulacion = True
-        self.llm.llamadas = self.llm.errores = self.llm.ahorradas = 0
+        self.llm.llamadas = self.llm.errores = self.llm.ahorradas = self.llm.cacheadas = 0
+        self.llm.vaciar_cache()
         for k in self.stats:
             self.stats[k] = 0
         self.bus.emitir("reinicio")

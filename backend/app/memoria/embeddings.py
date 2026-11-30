@@ -102,26 +102,89 @@ def embed_lexico(texto: str) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------- motor intercambiable
-# EMBEDDINGS=lexico (por defecto, sin descargas) | onnx (modelo neuronal multilingüe local).
-# Si se pide onnx y el modelo no está, se avisa y se usa el léxico: nunca se cae.
+# EMBEDDINGS = auto (por defecto: Gemini si hay GEMINI_API_KEY, si no léxico) | gemini | lexico | onnx.
+# Si el motor pedido no está disponible (sin clave, sin red, sin modelo) se avisa y se usa el léxico:
+# el organismo nunca se cae. La memoria guardada se re-vectoriza al arrancar, así que cambiar de motor es seguro.
+#
+# Calibración: los umbrales de los órganos se ajustaron con el embedding léxico; la similitud de un
+# modelo neuronal se reescala a esa escala con a·sim + b (ver calibracion.py). Para Gemini se mide
+# sola la primera vez y se guarda en data/; para ONNX la mide herramientas/calibrar_embeddings.py.
+CALIBRACION_PROVISIONAL = {"a": 4.0, "b": -3.0}  # ≈ lleva 0.75 → 0 y 1 → 1
 _motor = None
+_calib = None  # None = sin reescalar; si no, puntos [(sim_modelo, sim_lexica), …] crecientes
+_lote = None  # función opcional para vectorizar muchos textos de una vez
+
+
+def _leer_calibracion(carpeta) -> tuple[float, float]:
+    import json
+    import logging
+    from pathlib import Path
+
+    ruta = Path(carpeta) / "calibracion.json"
+    if ruta.exists():
+        try:
+            d = json.loads(ruta.read_text(encoding="utf-8"))
+            return float(d["a"]), float(d["b"])
+        except (ValueError, KeyError, TypeError) as err:
+            logging.getLogger("organismo.embeddings").warning("calibracion.json inválido (%s)", err)
+    logging.getLogger("organismo.embeddings").warning(
+        "Embeddings ONNX sin calibrar: uso una calibración provisional. Ejecuta herramientas/calibrar_embeddings.py")
+    return CALIBRACION_PROVISIONAL["a"], CALIBRACION_PROVISIONAL["b"]
+
+
+def _pedido() -> str:
+    from .. import config
+    pedido = config.EMBEDDINGS
+    if pedido == "auto":
+        return "gemini" if config.GEMINI_API_KEY else "lexico"
+    return pedido
 
 
 def motor():
-    global _motor
+    global _motor, _calib, _lote
     if _motor is None:
+        import logging
         from .. import config
-        _motor = ("lexico", DIM_LEXICO, embed_lexico)
-        if config.EMBEDDINGS == "onnx":
-            try:
+        _motor, _calib, _lote = ("lexico", DIM_LEXICO, embed_lexico), None, None
+        pedido = _pedido()
+        try:
+            if pedido == "gemini":
+                from . import calibracion
+                from .embeddings_gemini import EmbedderGemini
+                e = EmbedderGemini(config.GEMINI_API_KEY, config.GEMINI_MODELO_EMBEDDINGS, config.GEMINI_DIM)
+                _motor, _lote = ("gemini:" + e.nombre, e.dim, e.embed), e.embed_lote
+                ruta = config.DATA_DIR / f"calibracion_{e.nombre}_{e.dim}.json"
+                _calib = _puntos(calibracion.obtener(ruta, e.embed_lote, [[0.68, 0.0], [0.83, 0.39], [1.0, 1.0]]))
+            elif pedido == "onnx":
                 from .embeddings_onnx import EmbedderOnnx
                 e = EmbedderOnnx(config.MODELO_EMBEDDINGS_DIR)
                 _motor = ("onnx:" + e.nombre, e.dim, e.embed)
-            except Exception as err:  # modelo sin descargar, dependencias ausentes...
-                import logging
-                logging.getLogger("organismo.embeddings").warning(
-                    "Embeddings ONNX no disponibles (%s): uso el léxico.", err)
+                _calib = _puntos(_leer_calibracion(config.MODELO_EMBEDDINGS_DIR))
+        except Exception as err:  # sin clave, sin red, sin modelo, dependencias ausentes...
+            _motor, _calib, _lote = ("lexico", DIM_LEXICO, embed_lexico), None, None
+            logging.getLogger("organismo.embeddings").warning(
+                "Embeddings «%s» no disponibles (%s): uso el léxico.", pedido, err)
     return _motor
+
+
+def _puntos(c) -> tuple[np.ndarray, np.ndarray]:
+    """Acepta una recta (a, b) o una lista de puntos [(x, y), …] y la deja como tramos."""
+    if isinstance(c, tuple) and len(c) == 2 and not isinstance(c[0], (list, tuple)):
+        a, b = c
+        c = [[-1.0, b - a], [1.0, a + b]]
+    xs, ys = zip(*sorted((float(x), float(y)) for x, y in c))
+    return np.array(xs), np.array(ys)
+
+
+def precargar(textos: list[str]) -> None:
+    """Vectoriza muchos textos de una vez si el motor lo permite (Gemini: pocas peticiones al arrancar)."""
+    motor()
+    if _lote and textos:
+        try:
+            _lote(textos)
+        except Exception as err:  # noqa: BLE001 — cada texto se intentará luego por separado
+            import logging
+            logging.getLogger("organismo.embeddings").warning("Precarga de embeddings falló: %s", err)
 
 
 def nombre_motor() -> str:
@@ -136,8 +199,23 @@ def embed(texto: str) -> np.ndarray:
     return motor()[2](texto)
 
 
-def similitud(a: np.ndarray, b: np.ndarray) -> float:
+def similitud_bruta(a: np.ndarray, b: np.ndarray) -> float:
+    """Coseno sin calibrar (los vectores ya vienen normalizados)."""
     return float(np.dot(a, b))
+
+
+def similitud(a: np.ndarray, b: np.ndarray) -> float:
+    """Coseno en la escala del embedding léxico, para que los umbrales sirvan con cualquier motor."""
+    motor()
+    v = float(np.dot(a, b))
+    if _calib is None:
+        return v
+    xs, ys = _calib
+    if v < xs[0]:  # por debajo del primer punto: se prolonga el primer tramo
+        v = ys[0] + (v - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0])
+    else:
+        v = float(np.interp(v, xs, ys))
+    return max(-1.0, min(1.0, v))
 
 
 def contar_tokens(texto: str) -> int:

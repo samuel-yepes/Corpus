@@ -52,7 +52,7 @@ app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGENES, allow_met
 @app.get("/api/salud")
 async def salud():
     """Comprobación de vida para el despliegue (Docker, Hugging Face Spaces...)."""
-    return {"ok": True, "llm": organismo.llm.modo, "base_de_datos": almacen.motor,
+    return {"ok": True, "llm": organismo.llm.modo, "llm_errores": organismo.llm.errores, "base_de_datos": almacen.motor,
             "embeddings": nombre_motor(), "recuerdos": len(almacen.recuerdos)}
 
 

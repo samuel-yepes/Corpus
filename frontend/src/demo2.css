@@ -7,6 +7,15 @@
     radial-gradient(circle at 85% 90%, rgba(147, 197, 253, 0.35) 0, rgba(147, 197, 253, 0) 30%),
     linear-gradient(135deg, #eef5ff 0%, #f7fbff 45%, #e6f0fe 100%); }
 
+/* entrada de la demo al terminar la intro */
+.demo2 { animation: demo-entra 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.demo2 .sidebar { animation: demo-lateral 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards; }
+.demo2 .principal { animation: demo-principal 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
+@keyframes demo-entra { from { opacity: 0; } }
+@keyframes demo-lateral { from { transform: translateX(-40px); opacity: 0; } }
+@keyframes demo-principal { from { transform: translateY(24px) scale(0.985); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .demo2, .demo2 .sidebar, .demo2 .principal { animation: none; } }
+
 /* ---------------------------------------------------------------- barra lateral */
 .sidebar { width: 292px; flex: none; display: flex; flex-direction: column; padding: 22px 14px 16px; gap: 14px; color: #fff;
   background: linear-gradient(180deg, #0b3a8f 0%, #0b4fb8 45%, #0e5fd6 100%);

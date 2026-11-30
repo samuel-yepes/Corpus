@@ -20,6 +20,7 @@ class Rinones(Organo):
         self.rechazados += 1
         self.veredicto(gota, "info" if resultado == "reforzada" else "bloqueo", corto or motivo)
         gota.resultado = resultado
+        gota.motivo_fin = f"{motivo} [toxicidad {gota.toxicidad:.2f}, inflamación {self.sangre.inflamacion:.2f}, presión {self.sangre.presion:.2f}]"
         self.org.bus.emitir("gota", accion="fin", id=gota.id, organo=self.nombre, resultado=resultado)
         self.log(motivo, "info" if resultado == "desechada" else "ok", gota=gota.id)
         return False

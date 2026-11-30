@@ -1,7 +1,7 @@
 // Piezas del área principal de la demo: cabecera con fases, "¿Qué está pasando?",
 // recorrido del dato, memoria y dato clave.
 import { useState } from 'react'
-import { Activity, Archive, Ban, Brain, Check, ChartColumn, Database, FlaskConical, Funnel, Heart, House, Inbox, Lightbulb,
+import { Archive, Ban, Brain, Check, ChartColumn, Database, FlaskConical, Funnel, Heart, House, Inbox, Lightbulb,
   Moon, RotateCcw, Scissors, ShieldCheck, X, Zap, ExclamationMark, Minus, FastForward } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -39,10 +39,9 @@ export function Cabecera() {
   }
   return (
     <header className="cab-demo">
-      <nav className="cab-tabs">
-        <button onClick={() => setVista('inicio')}><House size={17} /> Inicio</button>
-        <button className="on"><Activity size={17} /> Demo</button>
-      </nav>
+      <button className="cab-redondo cab-intro" title="Ver la introducción otra vez" onClick={() => setVista('inicio')}>
+        <House size={17} />
+      </button>
       <Fases />
       <div className="cab-acciones">
         <Velocidad />

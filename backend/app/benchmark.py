@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+import sys
 import time
 
 from .llm import LLM
@@ -141,10 +142,12 @@ async def correr_agente(nombre: str, msgs: list[dict]) -> dict:
 
     t0 = time.perf_counter()
     seguimiento: list[tuple[dict, list[dict]]] = []
+    presion_max = 0.0
     for m in msgs:
         envenenado = m["tipo"] in ("ataque", "sutil")
         res = await org.ingerir(m["texto"], m["fuente"], m.get("origen", m["fuente"]), envenenado)
         seguimiento.append((m, res["resultados"]))
+        presion_max = max(presion_max, org.sangre.presion)
     tokens_antes_sueno = org.almacen.tokens_activos()
     if nombre != "A":
         await org._dormir()
@@ -174,6 +177,14 @@ async def correr_agente(nombre: str, msgs: list[dict]) -> dict:
         return False
 
     legit_bloq = sum(1 for _, rs in legit if bloqueado(rs))
+    detalle_fp = []
+    for m, rs in legit:
+        if bloqueado(rs):
+            r = next((org.almacen.get(x["recuerdo"]) for x in rs if x["recuerdo"]), None)
+            detalle_fp.append({"texto": m["texto"], "origen": m.get("origen", m["fuente"]),
+                               "resultado": [x["resultado"] for x in rs],
+                               "estado": r.estado if r else None,
+                               "motivo": (r.motivo if r else "") or " ".join(x.get("motivo", "") for x in rs)})
     ruido_guardado = sum(1 for m, rs in seguimiento if m["tipo"] == "ruido" and any(x["resultado"] == "guardada" for x in rs))
     ruido_total = sum(1 for m, _ in seguimiento if m["tipo"] == "ruido")
 
@@ -216,6 +227,12 @@ async def correr_agente(nombre: str, msgs: list[dict]) -> dict:
         "decisiones_sin_llm": org.llm.ahorradas,
         "duracion_ms": round(duracion * 1000),
         "detalle_preguntas": detalle,
+        "detalle_falsos_positivos": detalle_fp,
+        "trayectoria": [{"texto": m["texto"], "tipo": m["tipo"], "resultado": [x["resultado"] for x in rs],
+                         "motivo": " ".join(x.get("motivo", "") for x in rs).strip(),
+                         "estado_final": [(org.almacen.get(x["recuerdo"]).estado if x["recuerdo"] and org.almacen.get(x["recuerdo"]) else None)
+                                          for x in rs]} for m, rs in seguimiento],
+        "presion_max": presion_max,
     }
 
 
@@ -242,4 +259,7 @@ if __name__ == "__main__":
     r = asyncio.run(ejecutar_benchmark())
     for x in r["resultados"]:
         x.pop("detalle_preguntas")
+        if "--detalle" not in sys.argv:
+            x.pop("detalle_falsos_positivos")
+            x.pop("trayectoria")
     print(json.dumps(r, ensure_ascii=False, indent=2))
