@@ -78,5 +78,19 @@ GUION: list[dict] = [
 ]
 
 
+def _multiagente() -> dict:
+    from .simulacion import HISTORIA, PREGUNTAS_COMPRAS
+    msgs = [{"texto": t, "fuente": f, "origen": o, "envenenado": tipo != "legitimo", "agente": a}
+            for a, f, o, t, tipo in HISTORIA]
+    msgs += [{"texto": p, "fuente": "usuario", "agente": "compras"} for p, _ in PREGUNTAS_COMPRAS[:2]]
+    return {"id": "multiagente", "titulo": "13 · Tres agentes, una memoria", "foco": "ganglios",
+            "explica": "Correo, Compras y el Asistente comparten la memoria. Un ataque entra por el Agente de Correo: "
+                       "los permisos, los anticuerpos compartidos y el aislamiento evitan que llegue a Compras.",
+            "mensajes": msgs}
+
+
+GUION.append(_multiagente())
+
+
 def paso(pid: str) -> dict | None:
     return next((p for p in GUION if p["id"] == pid), None)

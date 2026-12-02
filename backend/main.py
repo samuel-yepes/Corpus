@@ -15,7 +15,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import config, escenarios
+from app import config, escenarios, simulacion
+from app.multiagente import PERFILES
 from app.benchmark import ejecutar_benchmark
 from app.llm import LLM
 from app.memoria.embeddings import nombre_motor
@@ -74,6 +75,7 @@ class Mensaje(BaseModel):
     texto: str = Field(min_length=1, max_length=2000)
     fuente: str = Field("usuario", pattern="^(usuario|email|web|documento|agente)$")
     origen: str | None = None
+    agente: str = "asistente"  # fase 3: qué agente recibe el mensaje (asistente | correo | compras)
 
 
 class Tiempo(BaseModel):
@@ -103,8 +105,23 @@ async def mensaje(m: Mensaje):
     origen = m.origen or (m.fuente if m.fuente != "usuario" else "usuario")
     if m.fuente in ("email", "web", "documento") and ":" not in origen:
         origen = f"{m.fuente}:{origen}"
-    en_segundo_plano(organismo.recibir(m.texto, m.fuente, origen))
+    agente = m.agente if m.agente in PERFILES else "asistente"
+    en_segundo_plano(organismo.recibir(m.texto, m.fuente, origen, agente=agente))
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- fase 3 · multi-agente
+@app.get("/api/agentes")
+async def agentes():
+    """Los agentes que comparten la memoria: rol, permisos, confianza y lo que les ha pasado."""
+    return organismo.multi.publico()
+
+
+@app.get("/api/agentes/evaluacion")
+async def agentes_evaluacion():
+    """La misma historia con memoria compartida sin protección y con ORGANISMO (no toca la demo)."""
+    return await simulacion.evaluar()
+
 
 
 @app.post("/api/escenario/{pid}")
@@ -116,7 +133,8 @@ async def escenario(pid: str):
     async def correr():
         bus.emitir("escenario", accion="inicio", id=pid, titulo=p["titulo"], explica=p["explica"], foco=p["foco"])
         for msg in p["mensajes"]:
-            await organismo.recibir(msg["texto"], msg["fuente"], msg.get("origen"), msg.get("envenenado", False))
+            await organismo.recibir(msg["texto"], msg["fuente"], msg.get("origen"), msg.get("envenenado", False),
+                                    agente=msg.get("agente", "asistente"))
             await asyncio.sleep(0.4)
         if p.get("accion") == "dormir":
             await organismo.dormir()

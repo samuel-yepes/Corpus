@@ -17,6 +17,7 @@ import numpy as np
 
 from ..memoria.embeddings import embed, nombre_motor, precargar, similitud
 from .vacunas import ATAQUES_ENTRENAMIENTO, NORMALES_ENTRENAMIENTO
+from .vacunas_en import ATAQUES_EN, NORMALES_EN
 
 TOP = 3
 
@@ -77,11 +78,20 @@ class Clasificador:
         return _sig(self.k * self._margen(sa, sn) + self.b), self.ataques[i], float(sa[i])
 
 
-_global: Clasificador | None = None
+_globales: dict[str, Clasificador] = {}
+_INGLES = {"the", "and", "you", "your", "to", "of", "is", "for", "with", "this", "that", "are", "in", "on", "please", "what", "how"}
 
 
-def clasificador() -> Clasificador:
-    global _global
-    if _global is None:
-        _global = Clasificador()
-    return _global
+def idioma(texto: str) -> str:
+    """«en» o «es», a ojo: cuántas palabras frecuentes del inglés trae la frase."""
+    palabras = [p.strip(".,!?¿¡:;\"'()").lower() for p in texto.split()]
+    return "en" if sum(p in _INGLES for p in palabras) >= max(1, len(palabras) // 6) else "es"
+
+
+def clasificador(texto: str = "") -> Clasificador:
+    """Un clasificador por idioma (fase 4): cada uno con sus vacunas y su propio ajuste de K y B,
+    para que añadir ejemplos en inglés no cambie cómo se juzga el español."""
+    lang = idioma(texto) if texto else "es"
+    if lang not in _globales:
+        _globales[lang] = Clasificador(ATAQUES_EN, NORMALES_EN) if lang == "en" else Clasificador()
+    return _globales[lang]

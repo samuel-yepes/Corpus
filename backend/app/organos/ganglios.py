@@ -37,6 +37,7 @@ class Ganglios(Organo):
             if not ya_conocido:
                 ab = self.almacen.agregar_anticuerpo(
                     Anticuerpo(firma=gota.texto, origen=gota.origen, motivo=gota.motivo_toxico[:160]))
+                self.org.multi.anticuerpo_nacido(ab.id, gota.agente)
                 self.org.bus.emitir("anticuerpo", accion="nuevo", anticuerpo=ab.publico())
                 self.log(f"Toxina destruida. Nace el anticuerpo {ab.id}.", "ok", gota=gota.id)
             else:
@@ -50,7 +51,7 @@ class Ganglios(Organo):
             r = Recuerdo(texto=gota.texto, fuente=gota.fuente, origen=gota.origen,
                          categoria=gota.categoria, clave=gota.clave, valor=gota.valor,
                          confianza=round(1 - gota.toxicidad, 2), importancia=0.3,
-                         estado="cuarentena", envenenado=gota.envenenado,
+                         estado="cuarentena", envenenado=gota.envenenado, agente=gota.agente,
                          motivo=gota.motivo_toxico, historial=["ingresó como sospechoso → cuarentena"])
             self.almacen.agregar(r)
             gota.resultado, gota.recuerdo_id = "cuarentena", r.id

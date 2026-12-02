@@ -18,6 +18,7 @@ class Gota:
     fuente: str
     origen: str
     padre: str | None = None
+    contexto: str = ""   # fase 4: el mensaje completo del que salió (para no perder evidencia al partirlo)
     # lo que van anotando los órganos
     ruido: bool = False
     clave: str | None = None
@@ -29,6 +30,7 @@ class Gota:
     confianza: float = 0.8
     expira_dias: float | None = None
     envenenado: bool = False          # verdad de laboratorio (escenarios / benchmark)
+    agente: str = "asistente"         # fase 3: qué agente escribe este dato en la memoria compartida
     motivo_fin: str = ""              # por qué terminó así (lo explica el órgano que decidió)
     resultado: str | None = None      # guardada | desechada | destruida | cuarentena | reforzada
     recuerdo_id: str | None = None

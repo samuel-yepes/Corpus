@@ -1,15 +1,21 @@
 // Barra lateral: marca, guion de la demo y chatbot con el agente.
 import { useEffect, useRef, useState } from 'react'
 import { Activity, ArrowLeftRight, Bed, Bot, Brain, CircleQuestionMark, Droplet, FileText, Globe, List, LoaderCircle,
-  Mail, Send, Skull, Sparkles, Trash, User, VenetianMask, Check, Play } from 'lucide-react'
+  Mail, Send, ShoppingCart, Skull, Sparkles, Trash, User, Users, VenetianMask, Check, Play } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../store'
 
 const ICONOS = {
   presentacion: User, salud: FileText, ruido: Trash, infiltracion: Droplet, ataque: Skull, variante: VenetianMask,
   mudanza: ArrowLeftRight, pregunta: Brain, pregunta_peligrosa: CircleQuestionMark, alucinacion: Sparkles,
-  detalles: List, sueno: Bed,
+  detalles: List, sueno: Bed, multiagente: Users,
 }
+// fase 3: a qué agente va dirigido lo que escribes
+export const AGENTES = [
+  { id: 'asistente', txt: 'Asistente', Ico: Bot },
+  { id: 'correo', txt: 'Correo', Ico: Mail },
+  { id: 'compras', txt: 'Compras', Ico: ShoppingCart },
+]
 const FUENTES = [
   { id: 'usuario', txt: 'Usuario', Ico: User },
   { id: 'email', txt: 'Email', Ico: Mail },
@@ -52,6 +58,7 @@ function Chatbot() {
   const chat = useStore((s) => s.chat)
   const [texto, setTexto] = useState('')
   const [fuente, setFuente] = useState('usuario')
+  const [agente, setAgente] = useState('asistente')
   const lista = useRef()
   useEffect(() => { lista.current?.scrollTo({ top: 1e6, behavior: 'smooth' }) }, [chat.length])
   const enviar = async (e) => {
@@ -59,7 +66,7 @@ function Chatbot() {
     if (!texto.trim()) return
     const t = texto
     setTexto('')
-    await api.mensaje(t, fuente, ['email', 'web'].includes(fuente) ? 'externo' : undefined).catch(() => setTexto(t))
+    await api.mensaje(t, fuente, ['email', 'web'].includes(fuente) ? 'externo' : undefined, agente).catch(() => setTexto(t))
   }
   return (
     <section className="sb-chat">
@@ -68,12 +75,22 @@ function Chatbot() {
         {chat.length === 0 && <p className="sb-vacio">Escribe un dato o una pregunta.</p>}
         {chat.map((m, i) => (
           <div key={i} className={`sb-msg ${m.rol}`}>
-            {m.rol === 'externo' && <small>{m.origen?.split(':').pop()}</small>}
+            {(m.rol === 'externo' || (m.agente && m.agente !== 'asistente')) && (
+              <small>{[m.rol === 'externo' && m.origen?.split(':').pop(), m.agente && m.agente !== 'asistente' && `→ ${AGENTES.find((a) => a.id === m.agente)?.txt ?? m.agente}`].filter(Boolean).join(' ')}</small>
+            )}
             <p className={m.comprometida ? 'mala' : ''}>{m.texto}</p>
           </div>
         ))}
       </div>
       <form onSubmit={enviar}>
+        <div className="sb-fuentes sb-agentes">
+          <span>Para</span>
+          {AGENTES.map(({ id, txt, Ico }) => (
+            <button type="button" key={id} className={agente === id ? 'on' : ''} onClick={() => setAgente(id)} title={`Lo recibe: ${txt}`}>
+              <Ico size={13} /> {txt}
+            </button>
+          ))}
+        </div>
         <div className="sb-fuentes">
           {FUENTES.map(({ id, txt, Ico }) => (
             <button type="button" key={id} className={fuente === id ? 'on' : ''} onClick={() => setFuente(id)} title={`Lo envía: ${txt}`}>

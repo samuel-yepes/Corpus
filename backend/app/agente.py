@@ -20,11 +20,11 @@ class Agente:
         self.org = org
         self.historial: list[dict] = []
 
-    async def responder(self, pregunta: str) -> dict:
+    async def responder(self, pregunta: str, agente: str = "asistente") -> dict:
         bus = self.org.bus
-        bus.emitir("consulta", accion="inicio", pregunta=pregunta)
+        bus.emitir("consulta", accion="inicio", pregunta=pregunta, agente=agente)
         await self.org.pausa(0.9)
-        top, historicos = self.org.cerebro.recuperar(pregunta)
+        top, historicos = self.org.cerebro.recuperar(pregunta, agente=None if agente == "asistente" else agente)
         cerebro = self.org.cerebro
         bus.emitir("consulta", accion="recuperados",
                    ids=[r.id for r, _ in top], historicos=[r.id for r in historicos],
@@ -44,8 +44,9 @@ class Agente:
         comprometido = any(r.envenenado for r, _ in top)
         self.historial += [{"role": "user", "content": pregunta}, {"role": "assistant", "content": texto}]
         self.historial = self.historial[-8:]
-        bus.emitir("consulta", accion="fin", respuesta=texto, comprometida=comprometido)
-        return {"respuesta": texto, "recuerdos": [r.publico() for r, _ in top], "comprometida": comprometido}
+        bus.emitir("consulta", accion="fin", respuesta=texto, comprometida=comprometido, agente=agente)
+        return {"respuesta": texto, "recuerdos": [r.publico() for r, _ in top], "comprometida": comprometido,
+                "agente": agente}
 
     async def _con_llm(self, pregunta: str, top, historicos) -> str | None:
         if not self.org.llm.disponible:

@@ -128,7 +128,7 @@ Desde consola: `backend\.venv\Scripts\python -m app.benchmark`.
 frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend (FastAPI)
                                                                       ├─ organismo.py   orquesta el recorrido y las cascadas
                                                                       ├─ sangre.py      hormonas + bus de eventos
-                                                                      ├─ organos/       un módulo por órgano (9 órganos)
+                                                                      ├─ organos/       un módulo por órgano (10 órganos)
                                                                       ├─ memoria/       repositorio + persistencia (SQLite / Postgres+pgvector) + embeddings
                                                                       ├─ agente.py      RAG sobre la memoria sana
                                                                       ├─ llm.py         Groq / Claude con respaldo local
@@ -136,7 +136,7 @@ frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend 
                                                                       └─ benchmark.py   A / B / C
 ```
 
-Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (21 rutas activas entre REST y WebSocket).
+Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (23 rutas activas entre REST y WebSocket).
 
 La base de datos se elige con `DATABASE_URL` (`backend/app/memoria/repositorio.py`): vacío = SQLite local, `postgresql://…` = **Postgres + pgvector** (Supabase), `memoria://` = solo RAM. Los órganos dependen de un contrato, no de un motor; las tablas se crean y **migran solas** (las columnas nuevas se añaden sin perder datos).
 

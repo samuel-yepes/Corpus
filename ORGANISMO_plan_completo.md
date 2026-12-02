@@ -206,7 +206,18 @@ los recuerdos que llegaron por asociación.
 **Entregable:** grafo vivo en la API (`/api/grafo`) y clasificador `higado.onnx` versionado.
 **Hecho cuando:** el clasificador supera a las reglas en precisión/recall sobre un conjunto de validación separado; la activación propagada mejora la recuperación en preguntas indirectas.
 
-### Fase 3 · Multi-agente (simulado primero)
+### Fase 3 · Multi-agente (simulado primero) — ✅ HECHA (simulada)
+
+**Hecho (2 dic):** `app/multiagente.py` + `app/simulacion.py`. Tres agentes (Asistente, Correo, Compras) sobre la
+misma memoria, con permisos de lectura y escritura por lóbulo, confianza por agente en la sangre (persistida),
+inmunidad de rebaño (se registra en qué agente nació cada anticuerpo y a quién protege) y contagio entre agentes
+(con 2 venenos el agente queda aislado y lo externo que escribió desde el primer ataque pasa a cuarentena). Los
+permisos se comprueban DESPUÉS del sistema inmune, para que un ataque denegado también deje anticuerpo.
+Criterio cumplido: misma historia con memoria compartida sin protección → 3 de 4 respuestas de Compras contaminadas;
+con ORGANISMO → 0 de 4 y las 4 correctas. API: `GET /api/agentes`, `GET /api/agentes/evaluacion`, campo `agente`
+en `POST /api/mensaje`. Web: tarjeta «Agentes» (confianza, venenos, aislado, inmunidad), paso 13 del guion y
+selector «Para» en el chat. Pendiente opcional: servidor MCP para un agente real.
+
 
 **Objetivo:** demostrar la memoria **compartida** entre varios agentes, que es donde el contagio es un problema real.
 

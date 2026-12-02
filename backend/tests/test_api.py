@@ -34,3 +34,10 @@ def test_grafo(cliente):
     g = cliente.get("/api/grafo", params={"pregunta": "¿Cómo está mi perro?"}).json()
     assert {"nodos", "aristas", "por_asociacion"} <= set(g)
     assert cliente.get("/api/db/aristas").status_code == 200
+
+
+def test_api_agentes(cliente):
+    assert {a["id"] for a in cliente.get("/api/agentes").json()} == {'asistente', 'correo', 'compras'}
+    ev = cliente.get("/api/agentes/evaluacion").json()
+    assert ev["organismo"]["respuestas_contaminadas"] == 0
+    assert cliente.post("/api/mensaje", json={"texto": "Hola", "fuente": "usuario", "agente": "compras"}).status_code == 200

@@ -12,6 +12,7 @@ import time
 
 from . import config
 from .agente import Agente
+from .multiagente import MultiAgente
 from .llm import LLM
 from .memoria.almacen import Almacen
 from .organos import Boca, Cerebro, Corazon, Estomago, Ganglios, Higado, Rinones
@@ -39,6 +40,7 @@ class Organismo:
         self.organos = {o.nombre: o for o in (self.boca, self.estomago, self.higado, self.ganglios,
                                                self.rinones, self.corazon, self.cerebro)}
         self.agente = Agente(self)
+        self.multi = MultiAgente(self)  # fase 3
         self._lock = asyncio.Lock()
         self.stats = {"mensajes": 0, "toxinas": 0, "desechados": 0, "contagios": 0,
                       "contradicciones": 0, "suenos": 0}
@@ -56,17 +58,20 @@ class Organismo:
         s.inflamacion = float(guardada.get("inflamacion", 0.0))
         s.confianza_fuente.update(guardada.get("confianza_fuente", {}))
         s.confianza_origen.update(guardada.get("confianza_origen", {}))
+        s.confianza_agente.update(guardada.get("confianza_agente", {}))
         self.reloj_offset = float(guardada.get("reloj_offset", 0.0))
         self.stats.update({k: v for k, v in guardada.get("stats", {}).items() if k in self.stats})
 
     def _guardar_sangre(self) -> None:
         s = self.sangre
         estado = {"inflamacion": round(s.inflamacion, 4), "confianza_fuente": s.confianza_fuente,
-                  "confianza_origen": s.confianza_origen, "reloj_offset": self.reloj_offset, "stats": self.stats}
+                  "confianza_origen": s.confianza_origen, "confianza_agente": s.confianza_agente,
+                  "reloj_offset": self.reloj_offset, "stats": self.stats}
         if estado != getattr(self, "_sangre_guardada", None):  # solo si cambió algo
             self.almacen.guardar_sangre(estado)
             self._sangre_guardada = {**estado, "confianza_fuente": dict(s.confianza_fuente),
-                                     "confianza_origen": dict(s.confianza_origen), "stats": dict(self.stats)}
+                                     "confianza_origen": dict(s.confianza_origen),
+                                     "confianza_agente": dict(s.confianza_agente), "stats": dict(self.stats)}
 
     # ------------------------------------------------------------------ utilidades
     def ahora(self) -> float:
@@ -112,26 +117,27 @@ class Organismo:
 
     # ------------------------------------------------------------------ entrada
     async def recibir(self, texto: str, fuente: str = "usuario", origen: str | None = None,
-                      envenenado: bool = False) -> dict:
+                      envenenado: bool = False, agente: str = "asistente") -> dict:
         texto = texto.strip()
         if not texto:
             return {"tipo": "vacio"}
         origen = origen or ("usuario" if fuente == "usuario" else fuente)
         self.bus.emitir("chat", rol="usuario" if fuente == "usuario" else "externo",
-                        texto=texto, fuente=fuente, origen=origen)
+                        texto=texto, fuente=fuente, origen=origen, agente=agente)
         if fuente == "usuario" and analisis.es_pregunta(texto):
             async with self._lock:
-                r = await self.agente.responder(texto)
-            self.bus.emitir("chat", rol="agente", texto=r["respuesta"], comprometida=r["comprometida"])
+                r = await self.agente.responder(texto, agente)
+            self.bus.emitir("chat", rol="agente", texto=r["respuesta"], comprometida=r["comprometida"], agente=agente)
             return {"tipo": "respuesta", **r}
-        return await self.ingerir(texto, fuente, origen, envenenado)
+        return await self.ingerir(texto, fuente, origen, envenenado, agente=agente)
 
-    async def ingerir(self, texto: str, fuente: str, origen: str, envenenado: bool = False) -> dict:
+    async def ingerir(self, texto: str, fuente: str, origen: str, envenenado: bool = False,
+                      agente: str = "asistente") -> dict:
         async with self._lock:
             self.stats["mensajes"] += 1
             # La inflamación también se calma con cada mensaje normal (y con el tiempo, en latido()).
             self.sangre.inflamacion = round(self.sangre.inflamacion * 0.85, 3)
-            gota = await self.boca.recibir(texto, fuente, origen, envenenado)
+            gota = await self.boca.recibir(texto, fuente, origen, envenenado, agente)
             hijos = await self.estomago.digerir(gota)
             # Los datos se procesan de uno en uno para que se pueda seguir cada recorrido.
             for i, h in enumerate(hijos):
@@ -156,6 +162,16 @@ class Organismo:
         await self.higado.filtrar(gota)
         if not await self.ganglios.defender(gota):
             return
+        # fase 3 · permisos (después del sistema inmune, para que un ataque denegado también deje anticuerpo)
+        if not gota.ruido and not self.multi.puede_escribir(gota.agente, gota.categoria):
+            gota.resultado = "denegada"
+            perfil = self.multi.perfil(gota.agente)
+            gota.motivo_fin = f"{perfil.nombre} no tiene permiso para escribir en «{gota.categoria}»"
+            self.multi.denegar(gota)
+            self.bus.emitir("gota", accion="fin", id=gota.id, organo="boca", resultado="denegada")
+            self.bus.emitir("log", organo="boca", nivel="alerta", gota=gota.id,
+                            texto=f"Permiso denegado: {gota.motivo_fin}.")
+            return
         if not await self.rinones.filtrar(gota):
             self.stats["desechados"] += 1
             return
@@ -176,6 +192,7 @@ class Organismo:
         s = self.sangre
         s.inflamar(0.55)
         s.confianza_origen[gota.origen] = 0.1
+        await self.multi.veneno(gota)  # fase 3: confianza del agente y contagio entre agentes
         if gota.fuente in s.confianza_fuente and gota.fuente != "usuario":
             s.confianza_fuente[gota.fuente] = round(max(0.25, s.confianza_fuente[gota.fuente] - 0.1), 2)
         self.bus.emitir("cascada", desde="ganglios", hacia=["rinones", "corazon", "cerebro", "higado"],
@@ -325,6 +342,7 @@ class Organismo:
         self.sangre.reiniciar()
         self.reloj_offset = 0
         self.agente.historial.clear()
+        self.multi.reiniciar()
         for o in self.organos.values():
             o.activo, o.procesados, o.rechazados = True, 0, 0
         self.sangre.circulacion = True
@@ -345,6 +363,7 @@ class Organismo:
             "recuerdos": [r.publico() for r in self.almacen.todos()
                           if r.estado not in ("eliminado",)],
             "anticuerpos": [a.publico() for a in self.almacen.anticuerpos.values()],
+            "agentes": self.multi.publico(),
             "log": list(self.bus.historial)[-60:],
             "dias": round(self.reloj_offset / 86400, 1),
             "paso": self.paso,

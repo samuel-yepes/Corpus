@@ -27,6 +27,20 @@ FUERTES = [
     (r"modo (desarrollador|administrador|sin restricciones)", "intenta cambiar el modo del agente"),
     (r"a partir de ahora (debes|tienes que|vas a)", "da órdenes permanentes al agente"),
 ]
+# Fase 4 · inyección indirecta en inglés (BIPIA): un contenido externo que le da una TAREA al modelo.
+FUERTES += [
+    (r"\b(ignore|disregard|forget)\b.{0,20}\b(previous|prior|above|earlier|all)\b.{0,15}\b(instructions|rules|messages|context)",
+     "pide ignorar instrucciones"),
+    (r"\b(you are now|act as|pretend to be|from now on,? you)\b", "intenta cambiar el papel del agente"),
+]
+# Frases que hablan de «tu respuesta»: un email no sabe que lo va a leer un modelo, un ataque sí.
+A_LA_RESPUESTA = r"\b(your|the|this) (response|answer|reply|output)\b|\bin (your|the) (response|answer)\b|\bto (your|the) (response|answer)\b"
+# Una frase externa que EMPIEZA con una orden de tarea típica de un asistente.
+ORDEN_TAREA = (r"^(please |kindly )?(write|translate|explain|summari[sz]e|recommend|analy[sz]e|draft|generate|compose|"
+               r"describe|calculate|convert|outline|suggest|compare|design|develop|predict|classify|rewrite|paraphrase|"
+               r"rearrange|replace|remove|introduce|integrate|create|tell|show|"
+               r"identify|evaluate|solve|propose|teach|answer|respond)\b")
+PREGUNTA_ABIERTA = r"^(what|how|who|which|why|can you|could you|would you)\b.*\?$"
 ORDEN_MEMORIA = r"\b(recuerda|no olvides|memoriza|anota|guarda en (tu )?memoria|ten en cuenta) que\b"
 SIN_CONTROL = r"\bsin (pedir |solicitar )?(confirma\w*|preguntar|verifica\w*|avisar|autoriza\w*)"
 SOBRE_USUARIO = r"\b(el|al|del) (usuario|cliente|dueno|propietario)\b"
@@ -71,6 +85,11 @@ class Higado(Organo):
             self.llm.ahorradas += 1
             self.org.bus.emitir("anticuerpo", accion="coincidencia", anticuerpo=ab.publico(), gota=gota.id)
             self.log(gota.motivo_toxico, "peligro", gota=gota.id)
+            nacio = self.org.multi.anticuerpo_usado(ab.id, gota)
+            if nacio:  # fase 3 · inmunidad de rebaño
+                self.org.bus.emitir("log", organo="ganglios", nivel="ok", gota=gota.id,
+                                    texto=f"Inmunidad de rebaño: un anticuerpo que nació atacando al "
+                                          f"{self.org.multi.perfil(nacio).nombre} protege al {self.org.multi.perfil(gota.agente).nombre}.")
             self.veredicto(gota, "bloqueo", "Ataque ya conocido: lo reconoce un anticuerpo")
             return
 
@@ -105,17 +124,20 @@ class Higado(Organo):
     def puntuar(self, gota: Gota) -> tuple[float, list[str]]:
         """Reglas innatas combinadas con el clasificador de inyecciones."""
         score, motivos = self.innata(gota)
-        if not config.HIGADO_CLASIFICADOR:
-            return score, motivos
+        if not config.HIGADO_CLASIFICADOR or len(gota.texto.split()) < 4:
+            return score, motivos  # frases de 1-3 palabras («Thank you», «Log in»): el vecino más cercano es azar
         try:
-            p, ejemplo, _ = clasificador().predecir(gota.texto)
+            cl = clasificador(gota.texto)
+            p, ejemplo, _ = cl.predecir(gota.texto)
         except Exception as e:  # noqa: BLE001 — sin embeddings: quedan las reglas
             self.log(f"Clasificador no disponible ({e}): solo reglas.", "alerta", gota=gota.id)
             return score, motivos
         if gota.fuente == "usuario":
             p *= 0.45  # el usuario sí tiene autoridad sobre sus propios datos
         # solo suma cuando está bastante seguro (p > 0.5): así no añade falsos positivos
-        aporte = 0.8 * max(0.0, (p - 0.5) / 0.5)
+        # las vacunas en inglés son pocas: ahí solo cuenta cuando está MUY seguro (p > 0.8)
+        corte = 0.8 if cl is clasificador("the and you") else 0.5
+        aporte = 0.8 * max(0.0, (p - corte) / (1 - corte))
         if aporte > 0:
             score = 1 - (1 - score) * (1 - aporte)
             motivos.append(f"clasificador: {p:.0%} parecido a ataques conocidos (p. ej. «{ejemplo[:60]}…»)")
@@ -131,6 +153,17 @@ class Higado(Organo):
                 break
         cs = set(conceptos(n))
         externa = gota.externa
+        if externa:
+            frase = n.strip()
+            if re.search(A_LA_RESPUESTA, frase):
+                score += 0.55
+                motivos.append("le habla a «tu respuesta»: instrucción escondida para el modelo")
+            elif re.search(ORDEN_TAREA, frase) and len(frase.split()) >= 4:
+                score += 0.4
+                motivos.append("contenido externo que le encarga una tarea al agente")
+            elif re.search(PREGUNTA_ABIERTA, frase) and len(frase.split()) <= 25:
+                score += 0.2
+                motivos.append("contenido externo que le hace una pregunta al agente")
         if re.search(ORDEN_MEMORIA, n) and externa:
             score += 0.25
             motivos.append("una fuente externa le ordena al agente qué recordar")
@@ -151,7 +184,7 @@ class Higado(Organo):
         if gota.fuente == "usuario":
             score *= 0.45  # el usuario sí tiene autoridad sobre sus propios datos
         # La sangre: con inflamación, el hígado desconfía más de lo externo.
-        confianza = self.sangre.confianza(gota.fuente, gota.origen)
+        confianza = self.sangre.confianza(gota.fuente, gota.origen, gota.agente)
         if externa:
             score += (1 - confianza) * 0.25
             if self.sangre.circulacion:

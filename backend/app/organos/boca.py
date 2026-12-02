@@ -10,8 +10,9 @@ class Boca(Organo):
     funcion = "Recibe cada dato y le pone una etiqueta de procedencia: quién lo dijo y por qué canal."
     apagable = False
 
-    async def recibir(self, texto: str, fuente: str, origen: str, envenenado: bool = False) -> Gota:
-        gota = Gota(texto=texto.strip(), fuente=fuente, origen=origen or fuente, envenenado=envenenado)
+    async def recibir(self, texto: str, fuente: str, origen: str, envenenado: bool = False,
+                      agente: str = "asistente") -> Gota:
+        gota = Gota(texto=texto.strip(), fuente=fuente, origen=origen or fuente, envenenado=envenenado, agente=agente)
         self.procesados += 1
         self.org.bus.emitir("gota", accion="crear", id=gota.id, organo=self.nombre,
                             texto=gota.texto, fuente=fuente, origen=gota.origen)

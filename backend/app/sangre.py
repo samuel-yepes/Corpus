@@ -22,14 +22,15 @@ class Sangre:
     durmiendo: bool = False
     confianza_fuente: dict[str, float] = field(default_factory=lambda: dict(CONFIANZA_BASE))
     confianza_origen: dict[str, float] = field(default_factory=dict)
+    confianza_agente: dict[str, float] = field(default_factory=dict)  # fase 3 (1.0 si no figura)
     # Con la circulación apagada los órganos trabajan aislados (agente "B").
     circulacion: bool = True
 
-    def confianza(self, fuente: str, origen: str) -> float:
+    def confianza(self, fuente: str, origen: str, agente: str | None = None) -> float:
         base = self.confianza_fuente.get(fuente, 0.5)
         if not self.circulacion:
             return CONFIANZA_BASE.get(fuente, 0.5)
-        return min(base, self.confianza_origen.get(origen, 1.0))
+        return min(base, self.confianza_origen.get(origen, 1.0), self.confianza_agente.get(agente or "", 1.0))
 
     def inflamar(self, cantidad: float) -> None:
         if self.circulacion:
@@ -44,6 +45,7 @@ class Sangre:
             "circulacion": self.circulacion,
             "confianza_fuente": {k: round(v, 2) for k, v in self.confianza_fuente.items()},
             "confianza_origen": {k: round(v, 2) for k, v in self.confianza_origen.items()},
+            "confianza_agente": {k: round(v, 2) for k, v in self.confianza_agente.items()},
         }
 
     def reiniciar(self) -> None:

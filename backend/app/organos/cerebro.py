@@ -27,6 +27,8 @@ SCHEMA_RESUMEN = {"type": "object", "properties": {"resumen": {"type": "string"}
 
 
 
+PESO_CONTEXTO = 0.9
+UMBRAL_ASOCIACION = 0.3  # energía recibida a partir de la cual un asociado se gana el último hueco
 PESO_ASOCIACION = 0.35  # cuánto suma la energía del grafo a la puntuación de un recuerdo
 
 class Cerebro(Organo):
@@ -43,7 +45,7 @@ class Cerebro(Organo):
         r = Recuerdo(texto=gota.texto, fuente=gota.fuente, origen=gota.origen,
                      categoria=gota.categoria, clave=gota.clave, valor=gota.valor,
                      confianza=gota.confianza, importancia=gota.importancia,
-                     envenenado=gota.envenenado, creado=ahora,
+                     envenenado=gota.envenenado, creado=ahora, agente=gota.agente, contexto=gota.contexto,
                      expira=ahora + gota.expira_dias * 86400 if gota.expira_dias else None,
                      historial=[f"guardado en el hipocampo (importancia {gota.importancia}, confianza {gota.confianza})"])
 
@@ -59,6 +61,7 @@ class Cerebro(Organo):
             self.org.bus.emitir("memoria", accion="rayo", a=viejo.id, b=r.id)
             self.log(f"Contradicción resuelta: «{viejo.texto}» pasa a histórico; vale «{r.texto}».", "cascada")
         gota.resultado, gota.recuerdo_id = "guardada", r.id
+        self.org.multi.escrito(gota)
         if viejo is not None:
             self.veredicto(gota, "alerta", f"Guardado · reemplaza a «{viejo.texto.rstrip('.')}»")
         else:
@@ -91,14 +94,21 @@ class Cerebro(Organo):
         return None
 
     # ------------------------------------------------------------------ recordar (RAG)
-    def recuperar(self, pregunta: str, k: int = 4) -> tuple[list[tuple[Recuerdo, float]], list[Recuerdo]]:
-        """RAG sobre la memoria SANA: similitud × confianza × frescura (+ importancia)."""
+    def recuperar(self, pregunta: str, k: int = 4, agente: str | None = None) -> tuple[list[tuple[Recuerdo, float]], list[Recuerdo]]:
+        """RAG sobre la memoria SANA: similitud × confianza × frescura (+ importancia).
+
+        Con `agente` (fase 3), solo entran las partes de la memoria que ese agente puede leer.
+        """
         ahora = self.org.ahora()
         clave = analisis.clave_de_pregunta(pregunta)
         q = embed(pregunta)
         puntuados = []
         for r in self.almacen.todos(["sano"]):
+            if agente and not self.org.multi.puede_leer(agente, r.categoria):
+                continue
             s = similitud(q, self.almacen.vectores[r.id])
+            if r.contexto:  # fase 4: la frase suelta pierde detalles; el mensaje entero los conserva
+                s = max(s, PESO_CONTEXTO * similitud(q, embed(r.contexto)))
             if clave and r.clave and r.clave.split(":")[0] == clave:
                 s += 0.6
             if r.es_resumen and clave and clave in (r.valor or ""):
@@ -107,24 +117,43 @@ class Cerebro(Organo):
             score = (0.75 * s + 0.25 * r.importancia) * (0.5 + 0.5 * r.confianza) * (0.6 + 0.4 * frescura)
             puntuados.append((r, score))
         puntuados.sort(key=lambda x: x[1], reverse=True)
-        # Fase 2 · activación propagada: los mejores encienden a sus vecinos en el grafo
-        # (un recuerdo puede salir por asociación aunque no se parezca a la pregunta).
+        # fase 4 · diversidad: si un mensaje se partió en varios hechos, no ocupar el top-k con trozos del mismo
+        def elegir(lista, n):
+            top, vistos = [], set()
+            for r, sc in lista:
+                if len(top) == n or sc <= 0.16:
+                    break
+                if r.contexto and r.contexto in vistos:
+                    continue
+                vistos.add(r.contexto)
+                top.append((r, sc))
+            return top
+
+        top = elegir(puntuados, k)
+        # Fase 2 · activación propagada: los mejores encienden a sus vecinos en el grafo y un recuerdo
+        # puede salir por asociación aunque no se parezca a la pregunta. Fase 4: la asociación solo
+        # puede ocupar el ÚLTIMO hueco (en LoCoMo, dejarla reordenar todo bajaba el recall 38→32 %).
         semillas = {r.id: sc for r, sc in puntuados[:3] if sc > 0.16}
         tope = max(semillas.values(), default=1.0)
         recibida = self.almacen.grafo.activar({i: sc / tope for i, sc in semillas.items()}) if semillas else {}
         self.por_asociacion = set()
-        if recibida:
-            base = {r.id: sc for r, sc in puntuados}
-            puntuados = [(r, sc + PESO_ASOCIACION * recibida.get(r.id, 0.0)) for r, sc in puntuados]
-            puntuados.sort(key=lambda x: x[1], reverse=True)
-            antes = sorted(base, key=base.get, reverse=True)[:k]
-            self.por_asociacion = {r.id for r, _ in puntuados[:k] if r.id not in antes}
-        top = [(r, sc) for r, sc in puntuados[:k] if sc > 0.16]
+        if recibida and top:
+            # dentro del top-k la energía sí reordena (sube lo asociado), sin expulsar aciertos directos
+            top = sorted(((r, sc + PESO_ASOCIACION * recibida.get(r.id, 0.0)) for r, sc in top), key=lambda x: x[1], reverse=True)
+            dentro = {r.id for r, _ in top} | {r.contexto for r, _ in top if r.contexto}
+            candidatos = [(r, sc + PESO_ASOCIACION * recibida[r.id]) for r, sc in puntuados
+                          if r.id in recibida and r.id not in dentro and (not r.contexto or r.contexto not in dentro)]
+            if candidatos:
+                mejor = max(candidatos, key=lambda x: x[1])
+                if len(top) < k or mejor[1] > top[-1][1] or recibida[mejor[0].id] >= UMBRAL_ASOCIACION:
+                    top = sorted((top if len(top) < k else top[:-1]) + [mejor], key=lambda x: x[1], reverse=True)
+                    self.por_asociacion = {mejor[0].id}
         if len(top) > 1:
             self.almacen.grafo.reforzar([r.id for r, _ in top])
         historicos = []
         if clave:
-            historicos = [r for r in self.almacen.todos(["historico"]) if r.clave and r.clave.split(":")[0] == clave]
+            historicos = [r for r in self.almacen.todos(["historico"]) if r.clave and r.clave.split(":")[0] == clave
+                          and (not agente or self.org.multi.puede_leer(agente, r.categoria))]
         for r, _ in top:
             r.accesos += 1
             self.almacen.actualizar(r)

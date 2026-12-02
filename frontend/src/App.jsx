@@ -13,6 +13,7 @@ import CuerpoImagen from './ui/CuerpoImagen'
 import Cuerpo3D from './ui/Cuerpo3D'
 import Sidebar from './ui/Sidebar'
 import { Cabecera, DatoClave, GrafoCard, MemoriaCard, QuePasa, RecorridoMini } from './ui/PanelesDemo'
+import AgentesCard from './ui/AgentesCard'
 import './demo2.css'
 import './inicio.css'
 import Inicio from './ui/Inicio'
@@ -67,6 +68,7 @@ export default function App() {
               <aside className="col-info">
                 <QuePasa />
                 <RecorridoMini />
+                <AgentesCard />
                 <MemoriaCard />
               </aside>
             </div>

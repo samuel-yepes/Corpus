@@ -57,10 +57,12 @@ class Estomago(Organo):
             hechos = self._local(gota)
         hijos: list[Gota] = []
         for h in hechos:
-            hijo = Gota(texto=h["texto"], fuente=gota.fuente, origen=gota.origen, padre=gota.id,
+            hijo = Gota(texto=h["texto"], fuente=gota.fuente, origen=gota.origen, padre=gota.id, agente=gota.agente,
                         envenenado=gota.envenenado, ruido=h["ruido"], clave=h["clave"] or None,
                         valor=h["valor"] or None, categoria=h["categoria"],
                         expira_dias=h["caduca_dias"] or None)
+            if len(hechos) > 1:
+                hijo.contexto = gota.texto
             hijos.append(hijo)
         self.org.bus.emitir("gota", accion="dividir", id=gota.id, organo=self.nombre,
                             hijos=[{"id": h.id, "texto": h.texto, "categoria": h.categoria} for h in hijos])

@@ -42,6 +42,7 @@ class Recuerdo:
     refuerzos: int = 0
     reemplaza_a: str | None = None
     es_resumen: bool = False
+    contexto: str = ""               # fase 4: mensaje original completo (si el estómago lo partió)
     origenes: list[str] = field(default_factory=list)
     envenenado: bool = False         # verdad de laboratorio (solo para benchmark)
     motivo: str = ""

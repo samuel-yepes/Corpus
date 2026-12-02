@@ -32,7 +32,7 @@ class Corazon(Organo):
             r = await self.llm.json(SISTEMA, gota.texto, SCHEMA, max_tokens=300)
             if r:
                 base = max(0.0, min(1.0, float(r["importancia"])))
-        confianza = self.sangre.confianza(gota.fuente, gota.origen) * (1 - 0.5 * gota.toxicidad)
+        confianza = self.sangre.confianza(gota.fuente, gota.origen, gota.agente) * (1 - 0.5 * gota.toxicidad)
         if gota.externa and self.sangre.circulacion:
             confianza *= 1 - 0.3 * self.sangre.inflamacion  # durante un ataque, desconfía de lo externo
         gota.confianza = round(max(0.05, min(0.99, confianza)), 2)
