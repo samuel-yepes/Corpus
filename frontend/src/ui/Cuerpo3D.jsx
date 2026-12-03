@@ -2,14 +2,15 @@
 // Cada órgano es una malla con nombre; aquí se iluminan, se recorren y se etiquetan en vivo.
 // La luz está horneada en los vértices (Cycles) y la textura original de 4K se conserva intacta:
 // MeshBasicMaterial muestra textura × luz, nítido y sin coste de luces en tiempo real.
-import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Html, Line, OrbitControls, QuadraticBezierLine, useGLTF } from '@react-three/drei'
+import { Html, Line, OrbitControls, PerformanceMonitor, QuadraticBezierLine, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { MessageCircle, ShieldCheck } from 'lucide-react'
 import { ahora, useStore } from '../store'
 import CuerpoImagen from './CuerpoImagen'
 import './cuerpo3d.css'
+import { DPR, GL } from '../calidad'
 
 // importado como recurso: Vite le pone un hash al nombre, así cada horneado nuevo evita la caché
 import MODELO from '../assets/humano.glb?url'
@@ -66,9 +67,32 @@ function estadoDe(s, id, t) {
 }
 
 // re-render periódico para lo que depende del tiempo (etiquetas, veredictos)
-function useTic(ms = 150) {
+function useTic(ms = 150, activo = true) {
   const [, set] = useState(0)
-  useEffect(() => { const id = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(id) }, [ms])
+  useEffect(() => {
+    if (!activo) return undefined
+    const id = setInterval(() => set((n) => n + 1), ms)
+    return () => clearInterval(id)
+  }, [ms, activo])
+}
+
+// Estado de cada etiqueta como texto corto («a·t·-»): solo se re-renderiza cuando de verdad cambia
+// (antes se redibujaban las 7 etiquetas con sus líneas cada 150 ms aunque nada hubiera cambiado).
+function firmaEtiquetas() {
+  const s = useStore.getState()
+  const t = ahora()
+  return Object.keys(ETIQUETAS).map((id) => {
+    const e = estadoDe(s, id, t)
+    return `${e.activo ? 1 : 0}${e.alerta ? 1 : 0}${e.trabajando ? 1 : 0}`
+  }).join('|')
+}
+function useFirmaEtiquetas() {
+  const [firma, setFirma] = useState(firmaEtiquetas)
+  useEffect(() => {
+    const id = setInterval(() => setFirma(firmaEtiquetas()), 150)
+    return () => clearInterval(id)
+  }, [])
+  return firma
 }
 
 // ------------------------------------------------------------------ modelo
@@ -397,39 +421,43 @@ function Plataforma() {
 }
 
 // ------------------------------------------------------------------ etiquetas y veredictos (HTML)
-function Etiquetas({ puntos }) {
-  useTic()
+const Etiqueta = memo(function Etiqueta({ id, lado, p, activo, alerta, trabajando }) {
   const seleccionar = useStore((s) => s.seleccionar)
-  const s = useStore.getState()
-  const t = ahora()
-  return Object.entries(ETIQUETAS).map(([id, lado]) => {
+  const ancla = useMemo(() => [lado * X_ETIQUETA, p[1] + (DESPLAZA[id] ?? 0), 0.05], [id, lado, p])
+  const linea = useMemo(() => [p, ancla], [p, ancla])
+  const cls = ['etiqueta3d', lado < 0 ? 'izq' : 'der', activo ? '' : 'apagado', alerta ? 'alerta' : '', trabajando ? 'trabajando' : ''].join(' ')
+  return (
+    <group>
+      <Line points={linea} color={alerta ? '#e11d48' : trabajando ? '#2563eb' : '#94a3b8'} lineWidth={1} transparent opacity={0.7} />
+      <mesh position={p}><sphereGeometry args={[0.006, 10, 8]} /><meshBasicMaterial color={alerta ? '#e11d48' : '#2563eb'} /></mesh>
+      <Html position={ancla} zIndexRange={[15, 10]}>
+        <button className={cls} onClick={() => seleccionar({ tipo: 'organo', id })}>
+          {MALLA[id] ? <img src={`/cuerpo/mini/${id}.webp`} width={24} height={24} decoding="async" alt="" draggable={false} />
+            : id === 'boca' ? <MessageCircle size={16} /> : <ShieldCheck size={16} />}
+          {NOMBRE[id]}<i />
+        </button>
+      </Html>
+    </group>
+  )
+})
+
+function Etiquetas({ puntos }) {
+  const firma = useFirmaEtiquetas().split('|')
+  return Object.entries(ETIQUETAS).map(([id, lado], k) => {
     const p = puntos[id]
     if (!p) return null
-    const e = estadoDe(s, id, t)
-    const ancla = [lado * X_ETIQUETA, p[1] + (DESPLAZA[id] ?? 0), 0.05]
-    const cls = ['etiqueta3d', lado < 0 ? 'izq' : 'der', e.activo ? '' : 'apagado', e.alerta ? 'alerta' : '', e.trabajando ? 'trabajando' : ''].join(' ')
-    return (
-      <group key={id}>
-        <Line points={[p, ancla]} color={e.alerta ? '#e11d48' : e.trabajando ? '#2563eb' : '#94a3b8'} lineWidth={1} transparent opacity={0.7} />
-        <mesh position={p}><sphereGeometry args={[0.006, 10, 8]} /><meshBasicMaterial color={e.alerta ? '#e11d48' : '#2563eb'} /></mesh>
-        <Html position={ancla} zIndexRange={[15, 10]}>
-          <button className={cls} onClick={() => seleccionar({ tipo: 'organo', id })}>
-            {MALLA[id] ? <img src={`/cuerpo/${id}.png`} alt="" draggable={false} />
-              : id === 'boca' ? <MessageCircle size={16} /> : <ShieldCheck size={16} />}
-            {NOMBRE[id]}<i />
-          </button>
-        </Html>
-      </group>
-    )
+    const f = firma[k]
+    return <Etiqueta key={id} id={id} lado={lado} p={p} activo={f[0] === '1'} alerta={f[1] === '1'} trabajando={f[2] === '1'} />
   })
 }
 
 function Veredictos({ puntos }) {
-  useTic(120)
   const veredictos = useStore((s) => s.veredictos)
   const paso = useStore((s) => s.paso)
   const t = ahora()
   const dura = Math.max(2.2, paso * 1.6)
+  // solo hay que refrescar (para el desvanecido) mientras queda algún veredicto en pantalla
+  useTic(120, veredictos.some((v) => t - v.t < dura))
   return veredictos.filter((v) => t - v.t < dura && puntos[v.organo]).slice(-2).map((v) => {
     const edad = (t - v.t) / dura
     const p = puntos[v.organo]
@@ -466,15 +494,18 @@ class Respaldo extends Component {
 
 export default function Cuerpo3D() {
   const [puntos, setPuntos] = useState(null)
+  const [dpr, setDpr] = useState(DPR[1])
   const inflamado = useStore((s) => s.sangre.inflamacion > 0.3)
   const durmiendo = useStore((s) => s.sangre.durmiendo)
   return (
     <Respaldo>
       <div className={`cuerpo3d ${inflamado ? 'inflamado' : ''} ${durmiendo ? 'durmiendo' : ''}`}>
-        <Canvas flat dpr={[1, 2]} camera={{ fov: 24, position: [0, 0.06, 6], near: 0.1, far: 50 }}
-                gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}>
+        {!puntos && <div className="cargando3d cargando-centro">Cargando cuerpo 3D…</div>}
+        <Canvas flat dpr={dpr} camera={{ fov: 24, position: [0, 0.06, 6], near: 0.1, far: 50 }} gl={GL}>
+          {/* si el equipo no da los FPS, baja la resolución sola (y la sube cuando se recupera) */}
+          <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(DPR[1])} flipflops={3} onFallback={() => setDpr(1)} />
           <Encuadre />
-          <Suspense fallback={<Html center><div className="cargando3d">Cargando cuerpo 3D…</div></Html>}>
+          <Suspense fallback={null}>
             <Modelo alListo={setPuntos} />
             {puntos && (
               <>

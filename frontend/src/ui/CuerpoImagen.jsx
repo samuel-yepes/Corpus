@@ -142,14 +142,14 @@ export default function CuerpoImagen() {
           <ellipse cx={425} cy={1262} rx={185} ry={36} fill="none" stroke="#9cd0ff" strokeWidth={4} className="pl-anillo" />
           <ellipse cx={425} cy={1262} rx={120} ry={22} fill="none" stroke="#c4e3ff" strokeWidth={3} />
         </svg>
-        <img className="capa-cuerpo" src="/cuerpo/cuerpo.png" alt="" draggable={false} />
+        <img className="capa-cuerpo" src="/cuerpo/cuerpo.webp" alt="" draggable={false} />
 
         {CAPAS.map((c) => {
           const est = c.deco ? { activo: true } : estadoDe(c.id)
           const h = c.w * PROPORCION[c.src]
           const clases = ['organo2d', c.id, est.activo ? '' : 'apagado', est.alerta ? 'alerta' : '', est.trabajando ? 'trabajando' : ''].join(' ')
           return (
-            <img key={c.id} src={`/cuerpo/${c.src}.png`} alt={c.id} draggable={false} className={clases}
+            <img key={c.id} src={`/cuerpo/${c.src}.webp`} alt={c.id} draggable={false} className={clases}
                  style={{ left: c.x - c.w / 2, top: c.y - h / 2, width: c.w, height: h }}
                  onClick={c.deco ? undefined : () => seleccionar({ tipo: 'organo', id: c.id })} />
           )
@@ -243,7 +243,7 @@ export default function CuerpoImagen() {
               <svg className="guia" width={W} height={H}><line x1={destino[0]} y1={destino[1]} x2={x} y2={e.y} /></svg>
               <button className={`etiqueta2d ${e.lado < 0 ? 'izq' : 'der'} ${est.activo ? '' : 'apagado'} ${est.alerta ? 'alerta' : ''} ${est.trabajando ? 'trabajando' : ''}`}
                       style={{ left: x, top: e.y }} onClick={() => seleccionar({ tipo: 'organo', id })}>
-                {MINI[id] ? <img src={`/cuerpo/${MINI[id]}.png`} alt="" className="mini" draggable={false} />
+                {MINI[id] ? <img src={`/cuerpo/mini/${MINI[id]}.webp`} alt="" className="mini" draggable={false} />
                   : id === 'boca' ? <MessageCircle size={26} className="mini-ico" /> : <ShieldCheck size={26} className="mini-ico" />}
                 {NOMBRE[id]}<i />
               </button>

@@ -6,6 +6,7 @@ import { ArrowDown, ArrowLeftRight, ArrowRight, Biohazard, Bot, Brain, Check, Co
   Server, ShieldCheck } from 'lucide-react'
 import { useStore } from '../store'
 import Helice, { construirPuntos, tramo } from './Helice'
+import { precargarDemo } from '../precarga'
 
 // ------------------------------------------------------------------ contenido
 const CAPITULOS = ['Inicio', 'El problema', 'La idea', 'El recorrido', 'Resultados', 'La demo']
@@ -112,12 +113,14 @@ export default function Inicio() {
     px: 0, py: 0, saliendo: false, fondo: '#f1ddd6', ancho: typeof innerWidth === 'number' ? innerWidth : 1400,
   })
   const [listo, setListo] = useState(false)
-  const [carga, setCarga] = useState(0)
+  // la barra de carga y la de progreso se pintan directo en el DOM (sin re-renderizar toda la intro en cada frame)
+  const barraCarga = useRef()
+  const numCarga = useRef()
+  const lineaProgreso = useRef()
   const [capitulo, setCapitulo] = useState(0)
   const [organo, setOrgano] = useState(0)
   const [empuje, setEmpuje] = useState(0)
   const [cortina, setCortina] = useState(null)
-  const [progreso, setProgreso] = useState(0)
 
   // ---------------------------------------------------------------- precarga
   useEffect(() => {
@@ -127,9 +130,11 @@ export default function Inicio() {
     let raf
     const paso = (t) => {
       const k = limitar((t - t0) / dur)
-      setCarga(Math.round(100 * (1 - Math.pow(1 - k, 3))))
+      const c = Math.round(100 * (1 - Math.pow(1 - k, 3)))
+      if (barraCarga.current) barraCarga.current.style.transform = `scaleX(${c / 100})`
+      if (numCarga.current) numCarga.current.textContent = String(c).padStart(3, '0')
       if (k < 1) raf = requestAnimationFrame(paso)
-      else setTimeout(() => setListo(true), reducido ? 0 : 250)
+      else setTimeout(() => { setListo(true); precargarDemo() }, reducido ? 0 : 250)
     }
     raf = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(raf)
@@ -200,7 +205,7 @@ export default function Inicio() {
     let c = 0
     tops.forEach((tp, k) => { if (y + vh * 0.5 >= tp) c = k })
     setCapitulo(c)
-    setProgreso(p)
+    if (lineaProgreso.current) lineaProgreso.current.style.transform = `scaleY(${p})`
   }, [])
 
   useLayoutEffect(() => {
@@ -284,8 +289,8 @@ export default function Inicio() {
         <div className="in-precarga-marca">
           {'ORGANISMO'.split('').map((l, k) => <span key={k} style={{ '--d': k }}>{l}</span>)}
         </div>
-        <div className="in-precarga-barra"><i style={{ transform: `scaleX(${carga / 100})` }} /></div>
-        <small>{String(carga).padStart(3, '0')}</small>
+        <div className="in-precarga-barra"><i ref={barraCarga} style={{ transform: 'scaleX(0)' }} /></div>
+        <small ref={numCarga}>000</small>
       </div>
 
       {/* cabecera: solo marca y atajo */}
@@ -301,7 +306,7 @@ export default function Inicio() {
 
       {/* índice lateral de capítulos */}
       <nav className={`in-indice ${capitulo === 3 ? 'oculto' : ''}`} aria-label="Capítulos">
-        <div className="in-indice-linea"><i style={{ transform: `scaleY(${progreso})` }} /></div>
+        <div className="in-indice-linea"><i ref={lineaProgreso} style={{ transform: 'scaleY(0)' }} /></div>
         {CAPITULOS.map((c, k) => (
           <button key={c} className={k === capitulo ? 'on' : k < capitulo ? 'pasado' : ''} onClick={() => irA(k)} title={c}>
             <span>{String(k).padStart(2, '0')}</span><em>{c}</em>
@@ -390,7 +395,7 @@ export default function Inicio() {
                     <span className="organo-ok">{k < organo ? <Check size={14} strokeWidth={3} /> : null}</span>
                   </div>
                   <div className="organo-img">
-                    {o.img ? <img src={`/cuerpo/${o.img}.png`} alt="" draggable={false} /> : <o.Ico size={46} strokeWidth={1.4} />}
+                    {o.img ? <img src={`/cuerpo/medio/${o.img}.webp`} loading="lazy" decoding="async" alt="" draggable={false} /> : <o.Ico size={46} strokeWidth={1.4} />}
                   </div>
                   <h3>{o.t}</h3>
                   <b className="organo-q">{o.q}</b>

@@ -1,9 +1,10 @@
 // Hélice de ADN 3D de la intro: hecha de esferas agrupadas (estilo "arcilla" de Spline),
 // con la cámara guiada por el scroll. El color cuenta la historia: coral (memoria expuesta),
 // manchas oscuras (recuerdos envenenados) y azul limpio (memoria sana, igual que la demo).
-import { Component, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
+import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
+import { DPR, GL } from '../calidad'
 import * as THREE from 'three'
 
 // ------------------------------------------------------------------ poses por capítulo
@@ -307,10 +308,11 @@ class SinWebGL extends Component {
 }
 
 export default function Helice({ estado }) {
+  const [dpr, setDpr] = useState(DPR[1])
   return (
     <SinWebGL>
-      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 12.5], fov: 32, near: 0.1, far: 60 }}
-              gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}>
+      <Canvas dpr={dpr} camera={{ position: [0, 0, 12.5], fov: 32, near: 0.1, far: 60 }} gl={GL}>
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(DPR[1])} flipflops={3} onFallback={() => setDpr(1)} />
         <ambientLight intensity={0.55} />
         <directionalLight position={[-5, 8, 6]} intensity={1.7} color="#ffffff" />
         <directionalLight position={[6, -3, 4]} intensity={0.45} color="#ffffff" />
