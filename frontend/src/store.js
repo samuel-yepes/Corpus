@@ -31,7 +31,6 @@ const inicial = {
   historia: [],
   seleccion: null, // { tipo: 'organo'|'recuerdo', id }
   benchmark: null,
-  verBenchmark: false,
   dias: 0,
   camara: 'cuerpo',
   camaraAuto: true,
@@ -84,7 +83,6 @@ export const useStore = create((set, get) => ({
   seleccionar: (s) => set({ seleccion: s }),
   setCamara: (c) => set({ camara: c, foco: null }),
   setCamaraAuto: (v) => set({ camaraAuto: v }),
-  setVerBenchmark: (v) => set({ verBenchmark: v }),
   setBenchmark: (b) => set({ benchmark: b }),
   setEscenarioCorriendo: (id) => set({ escenarioCorriendo: id }),
 

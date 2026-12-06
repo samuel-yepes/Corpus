@@ -13,6 +13,7 @@ async function post(ruta, cuerpo) {
 
 export const api = {
   mensaje: (texto, fuente = 'usuario', origen, agente = 'asistente') => post('/mensaje', { texto, fuente, origen, agente }),
+  salud: () => fetch('/api/salud').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText)))),
   agentes: () => fetch('/api/agentes').then((r) => r.json()),
   evaluacionAgentes: () => fetch('/api/agentes/evaluacion').then((r) => r.json()),
   escenario: (id) => post(`/escenario/${id}`),

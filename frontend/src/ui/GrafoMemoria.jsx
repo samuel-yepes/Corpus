@@ -119,8 +119,8 @@ export default function GrafoMemoria() {
               .flatMap((e) => e.tipos).filter((v, i, a) => a.indexOf(v) === i).map((t) => NOMBRE_TIPO[t]).join(', ') || 'sin conexiones'}</p>
         ) : (
           <p className="g-leyenda">
-            <span><i style={{ background: COLOR.sano }} />sano</span>
-            <span><i style={{ background: COLOR.cuarentena }} />cuarentena</span>
+            <span><i style={{ background: COLOR.sano }} />activo</span>
+            <span><i style={{ background: COLOR.cuarentena }} />por revisar</span>
             <span><i style={{ background: COLOR.historico }} />historial</span>
             <span><i className="g-ico-halo" />activado al preguntar</span>
             <span><i className="g-ico-halo asociado" />llegó por asociación</span>

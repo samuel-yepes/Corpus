@@ -102,3 +102,14 @@ def test_postgres_ida_y_vuelta():
     assert b.cargar_sangre()["confianza_origen"] == {"web:x": 0.3}
     assert "pgvector" in b.motor
     b.reiniciar()
+
+
+def test_filas_antiguas_sin_retirado_no_siguen_activas(tmp_path):
+    """Bases creadas antes de la columna `retirado`: el dato viejo deja de verse cuando llegó el nuevo."""
+    from app.memoria.almacen import Almacen, Recuerdo
+    a = Almacen(tmp_path / "m.db")
+    viejo = a.agregar(Recuerdo("Vivo en Lima", "usuario", "usuario", creado=100.0, estado="historico"))
+    a.agregar(Recuerdo("Vivo en Bogotá", "usuario", "usuario", creado=200.0, reemplaza_a=viejo.id))
+    b = Almacen(tmp_path / "m.db")
+    assert [r.texto for r in b.a_fecha(150.0)] == ["Vivo en Lima"]
+    assert [r.texto for r in b.a_fecha(201.0)] == ["Vivo en Bogotá"]

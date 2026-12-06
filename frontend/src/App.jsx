@@ -1,7 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useState } from 'react'
 import { conectar } from './api'
 import { useStore } from './store'
-import Benchmark from './ui/Benchmark'
 import './inicio.css'
 
 // Cada pantalla es su propio paquete: la intro no descarga la demo (ni el cuerpo 3D) y viceversa.
@@ -26,12 +25,13 @@ const Cargando = () => <div className="pantalla-carga"><span /></div>
 
 export default function App() {
   const ruta = useRuta()
-  useEffect(() => (ruta === '#datos' ? undefined : conectar()), [ruta])
+  const esDatos = ruta === '#datos'
+  useEffect(() => (esDatos ? undefined : conectar()), [esDatos])
   const inflamado = useStore((s) => s.sangre.inflamacion > 0.35)
   const durmiendo = useStore((s) => s.sangre.durmiendo)
   const vista = useStore((s) => s.vista)
 
-  if (ruta === '#datos') {
+  if (esDatos) {
     return (
       <div className="app app-datos">
         <header className="barra"><div className="marca"><div className="logo"><span /></div><h1>Organismo · Base de datos</h1></div></header>
@@ -46,7 +46,6 @@ export default function App() {
         {USAR_3D && <Escena />}
         {vista === 'inicio' ? <Inicio /> : <Demo />}
       </Suspense>
-      <Benchmark />
     </div>
   )
 }

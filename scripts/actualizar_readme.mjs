@@ -67,11 +67,9 @@ export function analizarProyecto(rootDir = ROOT) {
   const frontendDeps = Object.keys(pkgJson.dependencies || {});
   const frontendDevDeps = Object.keys(pkgJson.devDependencies || {});
 
-  // 4. Extraer pestañas reales del frontend (cabecera de la demo)
-  const barraJsx = leer('frontend/src/ui/PanelesDemo.jsx');
-  const tieneLaIdea = barraJsx.includes("'La idea'");
-  const tieneDemoEnVivo = barraJsx.includes("'Demo en vivo'");
-  const tieneBotonBenchmark = barraJsx.includes('Benchmark');
+  // 4. Ventanas reales de la web (botones de la pantalla principal)
+  const secciones = [...leer('frontend/src/textos.js').matchAll(/\{ id: '(\w+)', t: '([^']+)', pregunta: '[^']+', desc: '([^']+)'/g)]
+    .map(([, id, nombre, desc]) => ({ id, nombre, desc }));
 
   // 5. Detectar todos los módulos .py en backend/app/
   const appDir = path.join(rootDir, 'backend', 'app');
@@ -96,9 +94,7 @@ export function analizarProyecto(rootDir = ROOT) {
     modulosBackend,
     endpoints,
     ui: {
-      laIdea: tieneLaIdea,
-      demoEnVivo: tieneDemoEnVivo,
-      botonBenchmark: tieneBotonBenchmark,
+      secciones,
       rutaDatos: '#datos',
     },
     dependencias: {
@@ -250,8 +246,11 @@ La integración continua (\`.github/workflows/ci.yml\`) ejecuta pytest, compila 
 | Pantalla | Para qué |
 |---|---|
 | **Inicio** | Portada con el laboratorio 3D, cómo funciona en siete pasos y la tecnología usada |
-| **Demo en vivo** | Cuerpo 3D, guion, panel «Qué está pasando» (la decisión de cada órgano sobre cada dato) y la memoria del agente |
+| **Demo** | Todo en una pantalla: la historia en 13 pasos, el cuerpo 3D, qué decide cada órgano y un chat para probarlo |
+${analisis.ui.secciones.map((s) => `| **${s.nombre}** (ventana) | ${s.desc} |`).join('\n')}
 | **Base de datos** (aparte) | http://localhost:8000/#datos en otra pestaña o pantalla: las tablas reales de SQLite en vivo |
+
+La explicación completa, con qué pulsar en cada parte, está en [COMO_FUNCIONA.md](COMO_FUNCIONA.md).
 
 La base de datos está en \`backend/data/memoria.db\`. También se puede abrir con DB Browser for SQLite.
 
@@ -307,8 +306,8 @@ Si el usuario dice "eso es falso", el error **vacuna** a todo el sistema: se cre
 
 ## Cómo se demuestra que funciona (Evidencias y Benchmark)
 
-1. **En vivo:** el guion de 12 pasos (panel izquierdo). Puedes **apagar cualquier órgano** o la **circulación** y repetir un paso para ver el daño.
-2. **Benchmark A / B / C** (botón **📊 Benchmark**), con el mismo dataset sintético reproducible de ~90 mensajes (semilla fija \`SEMILLA = 7\`):
+1. **En vivo:** la historia de 13 pasos (barra izquierda). En **Ajustes** puedes **apagar cualquier órgano** o la **sangre** y repetir un paso para ver el daño.
+2. **Benchmark A / B / C** (botón **Resultados**), con el mismo dataset sintético reproducible de ~90 mensajes (semilla fija \`SEMILLA = 7\`):
    - **A · Memoria plana:** guarda todo lo que lee.
    - **B · Órganos aislados:** los mismos filtros, pero sin sangre (sin comunicación entre órganos).
    - **C · Organismo completo:** órganos coordinados por la sangre + cuarentena retroactiva + sueño.

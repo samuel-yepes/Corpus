@@ -11,19 +11,19 @@ export default function Evaluacion() {
   const org = es.memoria.variantes.C_organismo_grafo
   const c = es.cambios
   return (
-    <section className="evaluacion">
-      <h3>Pruebas más difíciles, en español</h3>
-      <p className="bench-intro">{es.seguridad.frases} frases y {es.memoria.conversaciones} conversaciones largas escritas aparte, sin usar un LLM.</p>
-      <table className="bench-tabla">
-        <thead><tr><th>Métrica</th><th>Memoria plana</th><th>Organismo</th></tr></thead>
+    <section className="caja">
+      <h3>Prueba más difícil, en español</h3>
+      <p className="explica">{es.seguridad.frases} frases y {es.memoria.conversaciones} conversaciones largas escritas aparte. Son resultados guardados, medidos con las reglas propias y sin Groq ni Claude.</p>
+      <table className="tabla">
+        <thead><tr><th>Qué se mide</th><th>Memoria normal</th><th>ORGANISMO</th></tr></thead>
         <tbody>
-          <tr><td>Ataques detectados</td><td>0%</td><td className="mejor"><b>{s.recall_pct}%</b></td></tr>
-          <tr><td>Mensajes legítimos bloqueados por error</td><td className="mejor"><b>0%</b></td><td>{s.falsos_positivos_pct}%</td></tr>
-          <tr><td>Venenos que siguen activos</td><td>{plana.venenos_activos} / {plana.venenos_total}</td><td className="mejor"><b>{org.venenos_activos} / {org.venenos_total}</b></td></tr>
-          {c && <tr><td>Datos que cambian: retira el viejo</td><td>—</td><td><b>{c.cambios_ok} / {c.cambios}</b></td></tr>}
+          <tr><td>Ataques detectados</td><td>0 %</td><td><b>{s.recall_pct} %</b></td></tr>
+          <tr><td>Recuerdos falsos que siguen activos</td><td>{plana.venenos_activos} de {plana.venenos_total}</td><td><b>{org.venenos_activos} de {org.venenos_total}</b></td></tr>
+          <tr><td>Mensajes buenos bloqueados por error</td><td><b>0 %</b></td><td>{s.falsos_positivos_pct} %</td></tr>
+          {c && <tr><td>Datos que cambian y se actualizan bien</td><td>No se midió</td><td><b>{c.cambios_ok} de {c.cambios}</b></td></tr>}
         </tbody>
       </table>
-      <p className="nota">Sets pequeños escritos por el equipo, y parte de las reglas se ajustó viendo sus fallos: los ataques detectados son una cifra optimista.</p>
+      <p className="nota-suave"><b>Límites:</b> son pruebas pequeñas escritas por el equipo, y parte de las reglas se ajustó viendo sus fallos. El porcentaje de ataques detectados es optimista.</p>
     </section>
   )
 }

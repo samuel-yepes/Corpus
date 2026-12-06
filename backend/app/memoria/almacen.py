@@ -122,6 +122,7 @@ class Almacen:
             r = _de_fila(Recuerdo, d)
             self.recuerdos[r.id] = r
             self.vectores[r.id] = embed(r.texto)
+        self._completar_retirados()
         for d in filas_a:
             a = _de_fila(Anticuerpo, d)
             self.anticuerpos[a.id] = a
@@ -134,6 +135,15 @@ class Almacen:
             self.grafo.cargar(aristas)
         elif self.recuerdos:
             self.grafo.reconstruir()
+
+    def _completar_retirados(self) -> None:
+        """Filas retiradas antes de existir la columna `retirado`: se toma cuándo llegó el dato que las sustituyó."""
+        sucesor = {r.reemplaza_a: r.creado for r in self.recuerdos.values() if r.reemplaza_a}
+        resumenes = sorted(r.creado for r in self.recuerdos.values() if r.es_resumen)
+        for r in self.recuerdos.values():
+            if r.estado != "sano" and r.retirado is None:
+                fusion = next((t for t in resumenes if t >= r.creado), None) if r.estado == "consolidado" else None
+                r.retirado = sucesor.get(r.id) or fusion or r.creado
 
     @property
     def motor(self) -> str:

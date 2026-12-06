@@ -35,7 +35,7 @@ const VENTAJAS = [
 ]
 
 const STACK = [
-  { Ico: Bot, t: 'Claude API' }, { Ico: Server, t: 'FastAPI' }, { Ico: Database, t: 'SQLite' },
+  { Ico: Bot, t: 'Groq o Claude' }, { Ico: Server, t: 'FastAPI' }, { Ico: Database, t: 'SQLite o Supabase' },
   { Ico: Brain, t: 'Embeddings · RAG' }, { Ico: Code, t: 'React · Three.js' },
 ]
 

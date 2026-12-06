@@ -246,6 +246,7 @@ class LLM:
                  tam_cache: int | None = None):
         self.llamadas = 0
         self.errores = 0
+        self.clave_rechazada: str | None = None  # proveedor cuya clave dio 401 (la web lo avisa en Ajustes)
         self.ahorradas = 0  # decisiones resueltas sin LLM (anticuerpos / reglas / caché)
         self.cacheadas = 0  # juicios repetidos servidos desde la caché
         self.proveedor = None if forzar_local else (proveedor or elegir_proveedor())
@@ -314,6 +315,7 @@ class LLM:
         self.errores += 1
         if getattr(e, "code", None) == 401 or getattr(e, "status_code", None) == 401:
             log.error("La clave de %s no es válida: sigo en modo local. Cámbiala en backend/.env y reinicia.", self.modo)
+            self.clave_rechazada = self.modo
             self.proveedor = None  # así la web muestra «local» y no se insiste en cada mensaje
             return None
         log.warning("LLM (%s) falló, uso respaldo local: %s", self.modo, e)

@@ -475,7 +475,7 @@ function Veredictos({ puntos }) {
 function Encuadre() {
   const { camera, size } = useThree()
   useEffect(() => {
-    const alto = 2.42, ancho = 1.75 // cuerpo + plataforma + recuerdos sobre la cabeza / etiquetas laterales
+    const alto = 2.34, ancho = 1.72 // cuerpo + plataforma + recuerdos sobre la cabeza / etiquetas laterales
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
     const d = Math.max(alto / 2 / t, ancho / 2 / (t * (size.width / size.height)))
     camera.position.set(0, 0.06, d)
