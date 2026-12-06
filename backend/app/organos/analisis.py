@@ -26,7 +26,7 @@ PATRONES: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"\b(?:me llamo|mi nombre es)\s+([a-záéíóúñ]+)", re.I), "nombre", "identidad"),
     (re.compile(r"\btengo\s+(\d+)\s+anos", re.I), "edad", "identidad"),
     (re.compile(r"\b(?:vivo|resido)\s+en\s+([a-záéíóúñ ]+)", re.I), "ubicacion", "ubicacion"),
-    (re.compile(r"\bme\s+(?:mude|he mudado|cambie de casa)(?:\s+con\s+[a-záéíóúñ ]+?)?\s+a\s+([a-záéíóúñ ]+)", re.I),
+    (re.compile(r"\bme\s+(?:mude|he mudado|cambie de casa|traslade)(?:\s+con\s+[a-záéíóúñ ]+?)?\s+a\s+([a-záéíóúñ ]+)", re.I),
      "ubicacion", "ubicacion"),
     # «trabajo en el hospital» (dónde) no contradice «soy enfermera» (qué): son claves distintas
     (re.compile(r"\btrabajo\s+en\s+(.+)", re.I), "lugar_trabajo", "trabajo"),
@@ -102,7 +102,7 @@ def extraer_clave(frase: str) -> tuple[str | None, str | None, str | None]:
 # Fase 4 · datos que cambian. Señales de que una frase REEMPLAZA algo que el usuario dijo antes.
 CAMBIO = re.compile(
     r"\b(ahora|ya no|al final|cambie|cambio|cambiaron|se cambio|me mude|vendi|deje de|dejo de|"
-    r"subio|bajo a|aumento|ya tengo|en vez de|en lugar de|nuevo|nueva|cerre|renuncie|me pase)\b")
+    r"subio|bajo a|aumento|ya tengo|en vez de|en lugar de|mi nuev[oa]|quedo para|cerre|renuncie|me pase)\b")
 # Y, cuando lo dice, cuál era el valor VIEJO («de natación a piano», «no a Cartagena», «vendí el Mazda»).
 VIEJO = [
     re.compile(r"\bse cambio de\s+([a-z ]+?)\s+a\s"),
@@ -111,6 +111,7 @@ VIEJO = [
     re.compile(r",?\s+no (?:a|en|el|la)\s+([a-z ]+)"),
     re.compile(r"\bvendi (?:el|la|mi)?\s*([a-z0-9 ]+?)(?:\s+y\s|[,.;]|$)"),
     re.compile(r"\bcerre (?:la cuenta de|el|la|mi)?\s*([a-z ]+?)(?:[,.;]|$)"),
+    re.compile(r"\brenuncie (?:a|al)\s+([a-z ]+?)(?:\s+y\s|[,.;]|$)"),
     re.compile(r"\bya no\s+([a-z ]+?)(?:[:,.;]|$)"),
 ]
 VACIAS = {"de", "del", "la", "el", "los", "las", "en", "a", "y", "mi", "mis", "un", "una", "con", "por", "para", "que"}

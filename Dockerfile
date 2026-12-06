@@ -1,6 +1,6 @@
 # ORGANISMO · imagen única: compila la web y la sirve desde FastAPI.
 # Local:               docker build -t organismo . && docker run -p 7860:7860 organismo
-# Hugging Face Spaces: SDK "Docker" (usa el puerto 7860 por defecto).
+# Render (gratis):      New → Blueprint → este repositorio (usa render.yaml).
 
 # ---------- 1. web (React + Vite)
 FROM node:20-slim AS web
@@ -19,7 +19,7 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=web /web/dist /app/frontend/dist
-# usuario sin privilegios (Spaces ejecuta con uid 1000)
+# usuario sin privilegios
 RUN useradd -m -u 1000 organismo && mkdir -p /data && chown -R organismo /data /app
 USER organismo
 EXPOSE 7860

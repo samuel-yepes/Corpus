@@ -1,0 +1,13 @@
+# Despliegue gratuito en Render: New → Blueprint → este repositorio. Un solo servicio sirve la web y la API.
+# El plan gratis se duerme tras 15 min sin visitas (la primera carga tarda ~1 min) y no conserva archivos.
+services:
+  - type: web
+    name: organismo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/salud
+    envVars:
+      - key: GROQ_API_KEY # Render la pide al crear el servicio; nunca va en el repositorio
+        sync: false
+      - key: DATABASE_URL # memoria en RAM: se vacía al dormirse. Para conservarla, pon la URL de Supabase en el panel
+        value: memoria://

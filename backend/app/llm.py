@@ -305,8 +305,17 @@ class LLM:
         except Exception as e:
             return self._fallo(e)
 
+    async def verificar(self) -> str:
+        """Al arrancar: una llamada mínima para saber ya si la clave sirve. Devuelve el modo real."""
+        await self.responder("Responde solo: ok", [{"role": "user", "content": "ok"}], 200)
+        return self.modo
+
     def _fallo(self, e: Exception) -> None:
         self.errores += 1
+        if getattr(e, "code", None) == 401 or getattr(e, "status_code", None) == 401:
+            log.error("La clave de %s no es válida: sigo en modo local. Cámbiala en backend/.env y reinicia.", self.modo)
+            self.proveedor = None  # así la web muestra «local» y no se insiste en cada mensaje
+            return None
         log.warning("LLM (%s) falló, uso respaldo local: %s", self.modo, e)
         return None
 

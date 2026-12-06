@@ -50,7 +50,7 @@ function actualizarTraza(e, s, set) {
     set({ traza: { tipo: 'ingesta', id: e.id, texto: e.texto, fuente: e.fuente, origen: e.origen, hechos: [], cascada: null, ts: Date.now() } })
     return
   }
-  if (!tr) return
+  if (tr?.tipo !== 'ingesta') return // al dormir o preguntar también cambia la memoria, pero no hay recorrido que seguir
   const copia = { ...tr, hechos: tr.hechos.map((h) => ({ ...h, pasos: { ...h.pasos } })) }
   const hecho = (id) => copia.hechos.find((h) => h.id === id)
   if (e.t === 'gota' && e.accion === 'dividir' && e.id === tr.id) {

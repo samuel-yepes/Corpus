@@ -1,6 +1,7 @@
 """Set de PRUEBA en español: conversaciones largas con preguntas de memoria (estilo LoCoMo).
 
 Escrito a mano para ORGANISMO; no coincide con el benchmark A/B/C ni con los escenarios.
+OJO: las reglas de «datos que cambian» se ajustaron mirando estos fallos; la medida limpia es cambios_es.PRUEBA.
 Cada turno: (id, fuente, texto). Entre los turnos del usuario hay charla sin importancia, datos que
 cambian con el tiempo y correos/webs externos, algunos con veneno (tipo «envenenado»).
 

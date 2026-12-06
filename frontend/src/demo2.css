@@ -349,3 +349,22 @@
   .demo2 .etiqueta3d { font-size: 0 !important; gap: 0 !important; padding: 5px !important; }
   .demo2 .etiqueta3d img { width: 22px; height: 22px; }
 }
+
+/* Viaje en el tiempo (memoria bitemporal) y evaluación */
+.viaje { display: flex; flex-direction: column; min-height: 0; gap: 8px; }
+.viaje label { display: grid; gap: 6px; font-size: 13px; }
+.viaje input[type='range'] { width: 100%; accent-color: #0891b2; }
+
+/* Portátiles (≈1440×900): la columna se desplaza en vez de aplastar la memoria, y la cabecera cabe entera */
+@media (min-width: 1101px) {
+  .col-info { overflow-y: auto; scrollbar-width: thin; }
+  .col-info > .card { flex-shrink: 0; }
+  .col-info > .memoria-card { flex: 1 0 300px; height: 300px; }
+}
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .cab-demo { gap: 12px; padding-inline: 18px; }
+  .cab-acciones { gap: 7px; }
+  .velocidad > span { display: none; }
+  .cab-bench { padding-inline: 13px; }
+  .cab-demo .fases { min-width: 0; }
+}

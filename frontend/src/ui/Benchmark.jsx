@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
+import Evaluacion from './Evaluacion'
 
 const COLOR = { A: '#64748b', B: '#ea580c', C: '#0b6bcb' }
 
@@ -97,6 +98,7 @@ export default function Benchmark() {
             </div>
           </>
         )}
+        <Evaluacion />
       </div>
     </div>
   )

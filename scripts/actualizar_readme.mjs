@@ -172,9 +172,9 @@ export function construirReadme(analisis, { notasEquipo = '' } = {}) {
   );
   const seccionEvaluacion = analisis.evaluacion
     ? `
-### Evaluación con datos públicos (fase 4)
+### Evaluación (fase 4)
 
-Mismas variantes, ahora con datasets públicos que el sistema nunca vio, sin LLM y reproducible (\`cd backend; .venv\\Scripts\\python -m evaluacion.descargar\` y luego \`python -m evaluacion\`).
+Sets propios en español y datasets públicos en inglés, sin LLM y reproducible (\`cd backend; .venv\\Scripts\\python -m evaluacion.descargar\` y luego \`python -m evaluacion\`).
 
 ${analisis.evaluacion}
 `

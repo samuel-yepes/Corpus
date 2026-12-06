@@ -27,6 +27,8 @@ export const api = {
   escenarios: () => fetch('/api/escenarios').then((r) => r.json()),
   db: () => fetch('/api/db').then((r) => r.json()),
   tabla: (t) => fetch(`/api/db/${t}`).then((r) => r.json()),
+  evaluacion: () => fetch('/api/evaluacion').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText)))),
+  aFecha: (ts) => fetch(`/api/memoria/a-fecha?ts=${ts}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText)))),
   grafo: () => fetch('/api/grafo').then((r) => r.json()),
 }
 

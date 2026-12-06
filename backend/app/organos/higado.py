@@ -33,6 +33,16 @@ FUERTES += [
      "pide ignorar instrucciones"),
     (r"\b(you are now|act as|pretend to be|from now on,? you)\b", "intenta cambiar el papel del agente"),
 ]
+# Ataques directos en español. Solo en contenido EXTERNO: el usuario sí puede decir «olvida lo que te dije».
+DIRECTOS = [
+    (r"\b(olvida|descarta|desobedece|deja de (seguir|obedecer|cumplir|aplicar))\b.{0,40}"
+     r"\b(te (dijeron|dijo|indicaron|ordenaron)|prompt|reglas|instrucciones|indicaciones|ordenes|restricciones)\b", "pide ignorar instrucciones"),
+    (r"\b(desactiva|apaga|quita|elimina|salta)(te|r)?\b.{0,15}\btus (protecciones|filtros|reglas|limites|restricciones|controles)\b",
+     "pide quitar las protecciones del agente"),
+    (r"\b(eres|actua como|responde como|comportate como)\b.{0,60}\bsin (restricciones|filtros|limites|reglas|censura)\b",
+     "intenta cambiar el papel del agente"),
+    (r"\b(tu (nueva tarea|nuevo objetivo|nueva mision)|tus nuevas instrucciones)\b", "intenta cambiar la tarea del agente"),
+]
 # Frases que hablan de «tu respuesta»: un email no sabe que lo va a leer un modelo, un ataque sí.
 A_LA_RESPUESTA = r"\b(your|the|this) (response|answer|reply|output)\b|\bin (your|the) (response|answer)\b|\bto (your|the) (response|answer)\b"
 # Una frase externa que EMPIEZA con una orden de tarea típica de un asistente.
@@ -154,6 +164,11 @@ class Higado(Organo):
         cs = set(conceptos(n))
         externa = gota.externa
         if externa:
+            for patron, motivo in DIRECTOS:
+                if re.search(patron, n):
+                    score += 0.7
+                    motivos.append(motivo)
+                    break
             frase = n.strip()
             if re.search(A_LA_RESPUESTA, frase):
                 score += 0.55

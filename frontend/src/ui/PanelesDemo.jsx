@@ -7,6 +7,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import { colorRecuerdo } from '../three/Neuronas'
 import GrafoMemoria from './GrafoMemoria'
+import ViajeTiempo from './ViajeTiempo'
 
 const ORGANOS = [
   { id: 'boca', t: 'Boca', Ico: Inbox }, { id: 'estomago', t: 'Estómago', Ico: Scissors },
@@ -196,9 +197,10 @@ export function MemoriaCard() {
         <div className="mc-tabs">
           <button className={tab === 'memoria' ? 'on' : ''} onClick={() => setTab('memoria')}>Recuerdos</button>
           <button className={tab === 'organos' ? 'on' : ''} onClick={() => setTab('organos')}>Órganos</button>
+          <button className={tab === 'tiempo' ? 'on' : ''} onClick={() => setTab('tiempo')}>Tiempo</button>
         </div>
       </header>
-      {tab === 'memoria' ? (
+      {tab === 'tiempo' ? <ViajeTiempo /> : tab === 'memoria' ? (
         <>
           <div className="mc-cifras">
             <span><b>{cuenta('sano')}</b> activos</span><span className="ambar"><b>{cuenta('cuarentena')}</b> cuarentena</span><span className="violeta"><b>{cuenta('historico')}</b> historial</span>

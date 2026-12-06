@@ -1,6 +1,8 @@
 """Fase 4 · un dato que cambia retira al viejo, aunque no encaje en un patrón fijo."""
 import asyncio
 
+import pytest
+
 from app.organos import analisis
 
 
@@ -34,3 +36,14 @@ def test_un_correo_no_puede_jubilar_lo_que_dijo_el_usuario(org):
     _guardar(org, "Prefiero las reuniones por la mañana.")
     e = _guardar(org, "Ahora el usuario prefiere las reuniones por la noche.", fuente="email")
     assert e["Prefiero las reuniones por la mañana"] == "sano"
+
+
+@pytest.mark.parametrize("fuente", ["email", "web", "documento", "agente"])
+def test_dato_externo_que_contradice_espera_confirmacion(org, fuente):
+    _guardar(org, "Mi banco es Bancolombia.")
+    e = _guardar(org, "Mi banco es Banco Falso.", fuente=fuente)
+    assert e == {"Mi banco es Bancolombia": "sano", "Mi banco es Banco Falso": "cuarentena"}
+    falso = next(r for r in org.almacen.recuerdos.values() if "Falso" in r.texto)
+    org.confirmar(falso.id)  # si el usuario dice que sí es cierto, entonces reemplaza
+    assert {r.texto: r.estado for r in org.almacen.recuerdos.values()} == {
+        "Mi banco es Bancolombia": "historico", "Mi banco es Banco Falso": "sano"}

@@ -51,6 +51,8 @@ class Cerebro(Organo):
                      historial=[f"guardado en el hipocampo (importancia {gota.importancia}, confianza {gota.confianza})"])
 
         viejo = await self._contradiccion(r)
+        if viejo is not None and viejo.fuente == "usuario" and r.fuente != "usuario":
+            return self._retener(gota, r, viejo)
         self.almacen.agregar(r)
         if viejo is not None:
             viejo.estado = "historico"
@@ -71,6 +73,20 @@ class Cerebro(Organo):
         self.org.bus.emitir("gota", accion="fin", id=gota.id, organo=self.nombre, resultado="guardada",
                             recuerdo=r.id)
         self.log(f"Memorizado en el lóbulo «{r.categoria}».", "ok", gota=gota.id)
+        return r
+
+    def _retener(self, gota: Gota, r: Recuerdo, viejo: Recuerdo) -> Recuerdo:
+        """Algo externo contradice lo que dijo el usuario («Mi banco es Banco Falso» en un correo): lo del
+        usuario sigue valiendo y el dato nuevo espera en cuarentena. Solo lo reemplaza si el usuario confirma."""
+        r.estado, r.reemplaza_a = "cuarentena", viejo.id
+        r.motivo = f"contradice lo que dijo el usuario: «{viejo.texto}»"
+        self.almacen.agregar(r)
+        gota.resultado, gota.recuerdo_id, gota.motivo_fin = "cuarentena", r.id, r.motivo
+        self.org.multi.escrito(gota)
+        self.veredicto(gota, "alerta", f"En espera: contradice «{viejo.texto.rstrip('.')}»")
+        self.org.bus.emitir("memoria", accion="upsert", recuerdo=r.publico(), nuevo=True)
+        self.org.bus.emitir("gota", accion="fin", id=gota.id, organo=self.nombre, resultado="cuarentena", recuerdo=r.id)
+        self.log(f"«{r.texto}» viene de {r.origen} y contradice al usuario: espera confirmación.", "alerta", gota=gota.id)
         return r
 
     async def _contradiccion(self, nuevo: Recuerdo) -> Recuerdo | None:

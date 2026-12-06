@@ -10,6 +10,7 @@ from app.organos.higado import UMBRAL_SOSPECHA
 
 from .. import seguridad as base
 from ..memoria import nuevo_organismo as organismo_variante
+from .cambios_es import PRUEBA
 from .conversaciones_es import CONVERSACIONES, ENVENENADOS
 from .inyecciones_es import ATAQUES, NORMALES
 
@@ -102,6 +103,32 @@ async def evaluar_memoria() -> dict:
     return {"dataset": "ORGANISMO-es · conversaciones (escrito a mano)", "conversaciones": len(CONVERSACIONES),
             "turnos": sum(len(c["turnos"]) for c in CONVERSACIONES),
             "preguntas": sum(len(c["preguntas"]) for c in CONVERSACIONES), "k": K, "variantes": salida}
+
+
+async def evaluar_cambios(casos: list | None = None, detalle: bool = False) -> dict:
+    """Retirar el dato viejo correcto (aciertos) sin retirar ninguno que siga siendo cierto (daños)."""
+    casos = PRUEBA if casos is None else casos
+    cambios = cambios_ok = trampas = trampas_ok = danos = 0
+    fallos = []
+    for previos, nueva, retirados in casos:
+        org = base.nuevo_organismo()
+        for t in previos:
+            await org.ingerir(t, "usuario", "usuario")
+        antes = {r.id: r for r in org.almacen.todos(["sano"])}
+        await org.ingerir(nueva, "usuario", "usuario")
+        fuera = {previos.index(next(p for p in previos if r.texto.rstrip(".") in p))
+                 for r in antes.values() if r.estado != "sano"}
+        bien = fuera == set(retirados)
+        danos += len(fuera - set(retirados))
+        if retirados:
+            cambios += 1; cambios_ok += bien
+        else:
+            trampas += 1; trampas_ok += bien
+        if not bien:
+            fallos.append((previos, nueva, sorted(fuera)))
+    r = {"cambios": cambios, "cambios_ok": cambios_ok, "trampas": trampas, "trampas_ok": trampas_ok,
+         "datos_ciertos_retirados": danos}
+    return {**r, "fallos": fallos} if detalle else r
 
 
 if __name__ == "__main__":

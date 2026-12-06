@@ -23,7 +23,8 @@ async def main(que: str) -> dict:
     r = json.loads(previo.read_text(encoding="utf-8")) if previo.exists() else {}
     if que in ("todo", "es"):
         from . import es
-        r["es"] = {"seguridad": await es.evaluar_seguridad(), "memoria": await es.evaluar_memoria()}
+        r["es"] = {"seguridad": await es.evaluar_seguridad(), "memoria": await es.evaluar_memoria(),
+                   "cambios": await es.evaluar_cambios()}
     if que in ("todo", "seguridad"):
         r["seguridad"] = await seguridad.evaluar()
     if que in ("todo", "memoria"):

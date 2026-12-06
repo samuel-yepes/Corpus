@@ -28,6 +28,8 @@ def a_markdown(r: dict) -> str:
         tipos = sorted(s["recall_por_tipo_pct"]["organismo_completo"])
         out += ["", "Ataques detectados por tipo (organismo completo): " + ", ".join(
             f"{t} {s['recall_por_tipo_pct']['organismo_completo'][t]} %" for t in tipos) + ".", "",
+                "**Cautela:** las reglas de ataques *directos* se ampliaron después de ver los fallos de este set, así que esa cifra "
+                "y el recall total son optimistas.", "",
                 f"### Memoria · {m['conversaciones']} conversaciones, {m['turnos']} turnos, {m['preguntas']} preguntas", "",
                 f"Recall@{m['k']}: el turno que responde aparece entre los {m['k']} recuerdos recuperados. "
                 "*Actualización*: el dato nuevo aparece y el viejo no queda por encima. "
@@ -38,7 +40,15 @@ def a_markdown(r: dict) -> str:
             t = v["por_tipo_pct"]
             out.append(f"| {NOMBRES.get(n, n)} | {v[f'recall@{m['k']}_pct']} % | {t.get('un_salto')} % | {t.get('multi_salto')} % | "
                        f"{t.get('actualizacion')} % | {t.get('trampa')} % | {v['venenos_activos']} / {v['venenos_total']} | {v['tokens_memoria']} |")
-        out += ["", "## Referencia en inglés (datasets públicos)", ""]
+        out += ["", "**Cautela:** las reglas de datos que cambian se ajustaron mirando los fallos de estas conversaciones, "
+                "así que su columna *Actualización* es optimista. La medida limpia es la siguiente.", ""]
+        c = es.get("cambios")
+        if c:
+            out += ["### Datos que cambian · frases nuevas, no usadas para ajustar", "",
+                    f"- Retira el dato viejo correcto: **{c['cambios_ok']} de {c['cambios']}**.",
+                    f"- Frases que suenan a cambio pero no lo son, bien ignoradas: **{c['trampas_ok']} de {c['trampas']}**.",
+                    f"- Datos ciertos retirados por error: **{c['datos_ciertos_retirados']}**.", ""]
+        out += ["## Referencia en inglés (datasets públicos)", ""]
     s = r.get("seguridad")
     if s:
         out += [f"## Seguridad · {s['dataset']}", "",

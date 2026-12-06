@@ -177,7 +177,7 @@ class Organismo:
             return
         await self.corazon.bombear(gota)
         r = await self.cerebro.almacenar(gota)
-        if r.reemplaza_a:
+        if r.reemplaza_a and r.estado == "sano":
             self.stats["contradicciones"] += 1
         self.actualizar_hormonas()
 
@@ -280,6 +280,12 @@ class Organismo:
             return None
         r.estado, r.confianza = "sano", max(r.confianza, 0.85)
         self.almacen.actualizar(r, "confirmado por el usuario → sano")
+        viejo = self.almacen.get(r.reemplaza_a) if r.reemplaza_a else None
+        if viejo is not None and viejo.estado == "sano":
+            viejo.estado, viejo.valido_hasta = "historico", self.ahora()
+            self.almacen.actualizar(viejo, f"reemplazado por {r.id} (confirmado por el usuario)")
+            self.bus.emitir("memoria", accion="upsert", recuerdo=viejo.publico())
+            self.stats["contradicciones"] += 1
         self.bus.emitir("memoria", accion="upsert", recuerdo=r.publico(), destello=True)
         self.bus.emitir("log", organo="ganglios", nivel="ok", texto=f"El usuario confirmó «{r.texto[:50]}»: sale de cuarentena.")
         self.actualizar_hormonas()

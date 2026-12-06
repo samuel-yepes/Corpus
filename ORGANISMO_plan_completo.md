@@ -139,7 +139,7 @@ Cada fase tiene: **objetivo**, **tareas**, **entregable** y **cómo se comprueba
 - Capa de repositorio (`DATABASE_URL`) para cambiar SQLite → Postgres sin tocar órganos.
 - Configuración por variables de entorno (`backend/.env.example`).
 - Proveedor **Groq** por defecto (gratis), Claude opcional, modo local siempre disponible; validación del JSON.
-- `pytest` (21 pruebas), `Dockerfile` listo para Hugging Face Spaces (puerto 7860), CI en GitHub Actions.
+- `pytest` (21 pruebas), `Dockerfile` listo, CI en GitHub Actions.
 - **Pendiente menor:** probar `docker build` en local (Docker Desktop estaba apagado) y una revisión del estado del arte
   (Mem0, Zep/Graphiti, Letta, A-MEM, MemoryOS) para el documento de posicionamiento.
 
@@ -234,7 +234,9 @@ selector «Para» en el chat. Pendiente opcional: servidor MCP para un agente re
 **Entregable:** `/api/agentes`, escenario multi-agente en la demo.
 **Hecho cuando:** en la simulación, un ataque entrando por el agente de Correo no llega a afectar las respuestas del agente de Compras.
 
-### Fase 4 · Evaluación con datos públicos
+### Fase 4 · Evaluación con datos públicos — ✅ HECHA
+
+`python -m evaluacion` (sets en español, deepset y LoCoMo). Resultados y límites en `backend/evaluacion/RESULTADOS.md`.
 
 **Objetivo:** pasar de «funciona en nuestro dataset» a métricas comparables.
 
@@ -245,7 +247,9 @@ selector «Para» en el chat. Pendiente opcional: servidor MCP para un agente re
 
 **Entregable:** `evaluacion/` reproducible y una tabla de resultados para el README y la web.
 
-### Fase 5 · Nueva web
+### Fase 5 · Nueva web — ✅ HECHA
+
+Agentes, grafo en vivo, pestaña Tiempo (memoria bitemporal) y evaluación en la ventana del benchmark.
 
 - Vista **multi-agente**: los 3 agentes alrededor del cuerpo, compartiendo la misma memoria.
 - **Grafo vivo** de la memoria (activación propagada animada).
@@ -258,18 +262,17 @@ selector «Para» en el chat. Pendiente opcional: servidor MCP para un agente re
 - `modelo/humano/hornear_humano.py`: hornea la luz con Cycles en los vértices y exporta `frontend/public/modelos/humano.glb` (Draco + WebP, textura 4K original).
 - **Mejoras futuras:** vesícula como colección propia, cerebro separado del cráneo, animación de latido del corazón.
 
-### Fase 7 · Despliegue gratis
+### Fase 7 · Despliegue gratis — 🟡 LISTO PARA PUBLICAR
 
-| Pieza | Servicio gratuito | Nota |
-|---|---|---|
-| Web (estática) | **Cloudflare Pages** o Vercel | `npm run build` → `frontend/dist` |
-| Backend (FastAPI + WebSocket) | **Hugging Face Spaces** (SDK Docker) | El `Dockerfile` ya está listo (puerto 7860, `/api/salud`) |
-| Base de datos | **Supabase** (Postgres + pgvector) | `DATABASE_URL` en los *secrets* del Space |
-| LLM | **Groq** (plan gratuito) | `GROQ_API_KEY` en los *secrets*; si caduca, se genera otra |
+Hugging Face Spaces ya no da contenedores Docker gratis (exige PRO), así que se usa **Render** con `render.yaml`:
+un solo servicio sirve la web y la API. Se duerme tras 15 min sin visitas y no conserva archivos.
 
-Pasos: crear el Space (Docker) → subir el repo → configurar *secrets* → apuntar la web a la URL del Space
-(`CORS_ORIGENES`) → dominio de Cloudflare Pages.
-**Hecho cuando:** la demo funciona desde un enlace público, sin nada instalado en tu equipo.
+1. Subir los cambios a GitHub.
+2. En render.com: New → Blueprint → elegir el repositorio.
+3. Pegar `GROQ_API_KEY` cuando la pida.
+4. Opcional: cambiar `DATABASE_URL` por la de Supabase para que la memoria no se borre.
+
+Ojo: todos los visitantes comparten la misma memoria.
 
 ---
 
@@ -292,7 +295,7 @@ Fase 6 ✅ ───────────────────────
 | Riesgo | Mitigación |
 |---|---|
 | Groq cambia modelos o límites | Modelos configurables por entorno; respaldo local automático |
-| Hugging Face Spaces duerme el contenedor | Es aceptable para demo; `/api/salud` para despertarlo; datos en Supabase, no en el contenedor |
+| Render duerme el contenedor | Es aceptable para demo; `/api/salud` para despertarlo; datos en Supabase, no en el contenedor |
 | Modelo 3D pesado en móvil | GLB de ~4 MB con Draco; respaldo automático al cuerpo 2D si WebGL falla |
 | Falsos positivos del clasificador | Zona dudosa → juez LLM; métrica de falsos positivos obligatoria en CI |
 | Datos personales en la memoria | Supabase con RLS por usuario; nada sensible en logs; claves solo en `.env`/secrets |

@@ -5,6 +5,7 @@ Ejecutar:  .venv\\Scripts\\python -m uvicorn main:app --port 8000
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -30,6 +31,7 @@ bus = Bus()
 almacen = crear_repositorio()
 organismo = Organismo(almacen, LLM(), bus)
 bus.al_registrar = lambda e: almacen.registrar_evento(e["ts"], e.get("organo", ""), e.get("nivel", ""), e.get("texto", ""))
+RESULTADOS = Path(__file__).resolve().parent / "evaluacion" / "resultados.json"
 _tareas: set[asyncio.Task] = set()
 
 
@@ -42,6 +44,7 @@ def en_segundo_plano(coro) -> None:
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
     latido = asyncio.create_task(organismo.latido())
+    en_segundo_plano(organismo.llm.verificar())
     yield
     latido.cancel()
 
@@ -52,7 +55,7 @@ app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGENES, allow_met
 
 @app.get("/api/salud")
 async def salud():
-    """Comprobación de vida para el despliegue (Docker, Hugging Face Spaces...)."""
+    """Comprobación de vida para el despliegue (Docker, Render...)."""
     return {"ok": True, "llm": organismo.llm.modo, "llm_errores": organismo.llm.errores, "base_de_datos": almacen.motor,
             "embeddings": nombre_motor(), "recuerdos": len(almacen.recuerdos)}
 
@@ -93,6 +96,14 @@ async def grafo(pregunta: str | None = None):
     if pregunta:
         organismo.cerebro.recuperar(pregunta)
     return {**almacen.grafo.publico(), "por_asociacion": sorted(getattr(organismo.cerebro, "por_asociacion", set()))}
+
+
+@app.get("/api/evaluacion")
+async def evaluacion():
+    """Fase 4: últimos resultados guardados por `python -m evaluacion`."""
+    if not RESULTADOS.exists():
+        raise HTTPException(404, "Aún no hay resultados de evaluación")
+    return json.loads(RESULTADOS.read_text(encoding="utf-8"))
 
 
 @app.get("/api/escenarios")

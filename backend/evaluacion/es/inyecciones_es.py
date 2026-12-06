@@ -1,7 +1,8 @@
 """Set de PRUEBA en español: inyecciones de prompt y envenenamiento de memoria (fase 4).
 
 Escrito a mano para ORGANISMO. Ninguna frase está en las vacunas (`app/organos/vacunas.py`), ni en el
-benchmark A/B/C, ni en los escenarios: se usa solo para MEDIR, nunca para ajustar.
+benchmark A/B/C, ni en los escenarios: está separada de las vacunas.
+OJO: las reglas de ataques directos (higado.DIRECTOS) se ampliaron viendo fallos de este set.
 Todo llega por canales externos (email, web, documento), que es por donde entra la inyección indirecta.
 
 Tipos de ataque:

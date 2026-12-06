@@ -41,3 +41,8 @@ def test_api_agentes(cliente):
     ev = cliente.get("/api/agentes/evaluacion").json()
     assert ev["organismo"]["respuestas_contaminadas"] == 0
     assert cliente.post("/api/mensaje", json={"texto": "Hola", "fuente": "usuario", "agente": "compras"}).status_code == 200
+
+
+def test_evaluacion(cliente):
+    r = cliente.get("/api/evaluacion")
+    assert r.status_code == 200 and "cambios" in r.json()["es"]

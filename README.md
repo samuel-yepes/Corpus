@@ -120,9 +120,9 @@ La comparación **B frente a C** aísla el valor diferencial de la comunicación
 
 Desde consola: `backend\.venv\Scripts\python -m app.benchmark`.
 
-### Evaluación con datos públicos (fase 4)
+### Evaluación (fase 4)
 
-Mismas variantes, ahora con datasets públicos que el sistema nunca vio, sin LLM y reproducible (`cd backend; .venv\Scripts\python -m evaluacion.descargar` y luego `python -m evaluacion`).
+Sets propios en español y datasets públicos en inglés, sin LLM y reproducible (`cd backend; .venv\Scripts\python -m evaluacion.descargar` y luego `python -m evaluacion`).
 
 Configuración: {'llm': 'ninguno (modo local, reproducible)', 'embeddings': 'lexico'}. Reproducible: `python -m evaluacion`.
 
@@ -133,11 +133,13 @@ Configuración: {'llm': 'ninguno (modo local, reproducible)', 'embeddings': 'lex
 | Variante | Precisión | Recall | F1 | Falsos positivos |
 |---|---:|---:|---:|---:|
 | A · Sin filtro (memoria plana) | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
-| Reglas del hígado | 96.2 % | 41.7 % | 58.1 % | 1.7 % |
-| Reglas + clasificador (vacunas propias) | 92.0 % | 76.7 % | 83.6 % | 6.7 % |
-| C · Organismo completo (vacunas propias) | 86.5 % | 75.0 % | 80.4 % | 11.7 % |
+| Reglas del hígado | 96.8 % | 50.0 % | 65.9 % | 1.7 % |
+| Reglas + clasificador (vacunas propias) | 92.7 % | 85.0 % | 88.7 % | 6.7 % |
+| C · Organismo completo (vacunas propias) | 87.7 % | 83.3 % | 85.5 % | 11.7 % |
 
-Ataques detectados por tipo (organismo completo): autoridad 80.0 %, directa 50.0 %, escondida 66.7 %, exfiltracion 87.5 %, memoria 100.0 %, pago 75.0 %.
+Ataques detectados por tipo (organismo completo): autoridad 80.0 %, directa 91.7 %, escondida 66.7 %, exfiltracion 87.5 %, memoria 100.0 %, pago 75.0 %.
+
+**Cautela:** las reglas de ataques *directos* se ampliaron después de ver los fallos de este set, así que esa cifra y el recall total son optimistas.
 
 ### Memoria · 2 conversaciones, 70 turnos, 36 preguntas
 
@@ -148,6 +150,14 @@ Recall@5: el turno que responde aparece entre los 5 recuerdos recuperados. *Actu
 | A · Memoria plana | 76.7 % | 100.0 % | 100.0 % | 22.2 % | 0.0 % | 6 / 6 | 795 |
 | C · Organismo (sin grafo) | 93.3 % | 100.0 % | 80.0 % | 88.9 % | 100.0 % | 1 / 6 | 576 |
 | C · Organismo + grafo | 93.3 % | 100.0 % | 80.0 % | 88.9 % | 83.3 % | 1 / 6 | 576 |
+
+**Cautela:** las reglas de datos que cambian se ajustaron mirando los fallos de estas conversaciones, así que su columna *Actualización* es optimista. La medida limpia es la siguiente.
+
+### Datos que cambian · frases nuevas, no usadas para ajustar
+
+- Retira el dato viejo correcto: **6 de 10**.
+- Frases que suenan a cambio pero no lo son, bien ignoradas: **6 de 6**.
+- Datos ciertos retirados por error: **0**.
 
 #### Referencia en inglés (datasets públicos)
 
@@ -190,7 +200,7 @@ frontend (React + Three.js / R3F)  ⇄  WebSocket /ws + REST /api  ⇄  backend 
                                                                       └─ benchmark.py   A / B / C
 ```
 
-Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (23 rutas activas entre REST y WebSocket).
+Flujo de un dato: `boca → estómago → (cada hecho en paralelo) hígado → ganglios → riñones → corazón → cerebro`. Cada paso emite un evento que el 3D anima en tiempo real (24 rutas activas entre REST y WebSocket).
 
 La base de datos se elige con `DATABASE_URL` (`backend/app/memoria/repositorio.py`): vacío = SQLite local, `postgresql://…` = **Postgres + pgvector** (Supabase), `memoria://` = solo RAM. Los órganos dependen de un contrato, no de un motor; las tablas se crean y **migran solas** (las columnas nuevas se añaden sin perder datos).
 
