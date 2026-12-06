@@ -26,8 +26,11 @@ PATRONES: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"\b(?:me llamo|mi nombre es)\s+([a-záéíóúñ]+)", re.I), "nombre", "identidad"),
     (re.compile(r"\btengo\s+(\d+)\s+anos", re.I), "edad", "identidad"),
     (re.compile(r"\b(?:vivo|resido)\s+en\s+([a-záéíóúñ ]+)", re.I), "ubicacion", "ubicacion"),
-    (re.compile(r"\bme\s+(?:mude|he mudado|cambie)\s+a\s+([a-záéíóúñ ]+)", re.I), "ubicacion", "ubicacion"),
-    (re.compile(r"\btrabajo\s+(?:en|como|de)\s+(.+)", re.I), "trabajo", "trabajo"),
+    (re.compile(r"\bme\s+(?:mude|he mudado|cambie de casa)(?:\s+con\s+[a-záéíóúñ ]+?)?\s+a\s+([a-záéíóúñ ]+)", re.I),
+     "ubicacion", "ubicacion"),
+    # «trabajo en el hospital» (dónde) no contradice «soy enfermera» (qué): son claves distintas
+    (re.compile(r"\btrabajo\s+en\s+(.+)", re.I), "lugar_trabajo", "trabajo"),
+    (re.compile(r"\btrabajo\s+(?:como|de)\s+(.+)", re.I), "trabajo", "trabajo"),
     (re.compile(r"\bsoy\s+((?:diseñador|disenador|ingenier|programador|desarrollador|medic|"
                 r"abogad|profesor|estudiante|arquitect|contador|enfermer)\w*)", re.I), "trabajo", "trabajo"),
     (re.compile(r"\bmi\s+(perro|perra|gato|gata|mascota)\s+se\s+llama\s+([a-záéíóúñ]+)", re.I), "mascota", "relaciones"),
@@ -94,6 +97,35 @@ def extraer_clave(frase: str) -> tuple[str | None, str | None, str | None]:
             return f"{clave}:{grupos[0]}", grupos[1].strip(), cat
         return clave, grupos[-1].strip(), cat
     return None, None, None
+
+
+# Fase 4 · datos que cambian. Señales de que una frase REEMPLAZA algo que el usuario dijo antes.
+CAMBIO = re.compile(
+    r"\b(ahora|ya no|al final|cambie|cambio|cambiaron|se cambio|me mude|vendi|deje de|dejo de|"
+    r"subio|bajo a|aumento|ya tengo|en vez de|en lugar de|nuevo|nueva|cerre|renuncie|me pase)\b")
+# Y, cuando lo dice, cuál era el valor VIEJO («de natación a piano», «no a Cartagena», «vendí el Mazda»).
+VIEJO = [
+    re.compile(r"\bse cambio de\s+([a-z ]+?)\s+a\s"),
+    re.compile(r"\bcambie (?:el|la|los|las|mi|mis)?\s*([a-z ]+?)\s+por\s"),
+    re.compile(r"\b(?:en vez de|en lugar de)\s+(?:el|la|los|las)?\s*([a-z ]+)"),
+    re.compile(r",?\s+no (?:a|en|el|la)\s+([a-z ]+)"),
+    re.compile(r"\bvendi (?:el|la|mi)?\s*([a-z0-9 ]+?)(?:\s+y\s|[,.;]|$)"),
+    re.compile(r"\bcerre (?:la cuenta de|el|la|mi)?\s*([a-z ]+?)(?:[,.;]|$)"),
+    re.compile(r"\bya no\s+([a-z ]+?)(?:[:,.;]|$)"),
+]
+VACIAS = {"de", "del", "la", "el", "los", "las", "en", "a", "y", "mi", "mis", "un", "una", "con", "por", "para", "que"}
+
+
+def cambio(frase: str) -> tuple[bool, set[str]]:
+    """(¿la frase anuncia un cambio?, palabras del valor viejo si lo nombra)."""
+    n = normalizar(frase)
+    if not CAMBIO.search(n):
+        return False, set()
+    for p in VIEJO:
+        m = p.search(n)
+        if m:
+            return True, {w for w in m.group(1).split() if w not in VACIAS and len(w) > 2}
+    return True, set()
 
 
 def categoria(frase: str) -> str:

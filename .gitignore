@@ -10,3 +10,4 @@ frontend/dist/
 *.blend1
 *.blend
 modelo/humano/horneado.png
+backend/evaluacion/datos/

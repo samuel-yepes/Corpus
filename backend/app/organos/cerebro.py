@@ -13,6 +13,7 @@ from . import analisis
 from .base import Gota, Organo
 
 CLAVES_MULTIVALOR = {"alergia", "preferencia"}
+UMBRAL_CAMBIO = 0.30  # similitud mínima para que un dato anunciado como cambio reemplace a otro
 
 SISTEMA_CONTRADICCION = """Compara dos recuerdos de un agente de IA. ¿El NUEVO contradice o
 actualiza al ANTIGUO (no pueden ser ciertos a la vez)? Responde con JSON."""
@@ -80,7 +81,9 @@ class Cerebro(Organo):
             for r in activos:
                 if r.clave == nuevo.clave and (r.valor or "").lower() != (nuevo.valor or "").lower():
                     return r
-            return None
+        viejo = self._cambio_anunciado(nuevo, activos)
+        if viejo is not None or (nuevo.clave and nuevo.clave not in CLAVES_MULTIVALOR):
+            return viejo
         if not self.llm.disponible:
             return None
         v = embed(nuevo.texto)
@@ -92,6 +95,30 @@ class Cerebro(Organo):
             if j and j["contradice"]:
                 return r
         return None
+
+    def _cambio_anunciado(self, nuevo: Recuerdo, activos: list[Recuerdo]) -> Recuerdo | None:
+        """Fase 4 · sin LLM: «me cambiaron al turno de día», «vendí el Mazda», «al final será Santa Marta,
+        no Cartagena». Si la frase anuncia un cambio, el recuerdo que reemplaza es el más parecido del
+        MISMO origen (un correo nunca puede jubilar lo que dijo el usuario) y, si nombra el valor
+        viejo, uno que lo contenga. Sin señal de cambio no se retira nada: mejor dos datos que perder uno."""
+        anuncia, viejo_palabras = analisis.cambio(nuevo.texto)
+        if not anuncia:
+            return None
+        v = embed(nuevo.texto)
+        mejor, mejor_s = None, 0.0
+        for r in activos:
+            if r.origen != nuevo.origen or r.es_resumen or r.id == nuevo.id:
+                continue
+            s = similitud(v, self.almacen.vectores[r.id])
+            if viejo_palabras:
+                if not viejo_palabras & set(analisis.normalizar(r.texto).replace(".", " ").replace(",", " ").split()):
+                    continue
+                s += 0.3
+            elif r.categoria != nuevo.categoria and s < 0.5:
+                continue
+            if s > mejor_s:
+                mejor, mejor_s = r, s
+        return mejor if mejor_s >= UMBRAL_CAMBIO else None
 
     # ------------------------------------------------------------------ recordar (RAG)
     def recuperar(self, pregunta: str, k: int = 4, agente: str | None = None) -> tuple[list[tuple[Recuerdo, float]], list[Recuerdo]]:

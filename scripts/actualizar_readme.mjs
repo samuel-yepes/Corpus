@@ -88,6 +88,8 @@ export function analizarProyecto(rootDir = ROOT) {
 
   return {
     nombreProyecto: 'ORGANISMO · Memoria viva para agentes de IA',
+    // Fase 4: tablas generadas por `python -m evaluacion` (sin el título H1)
+    evaluacion: leer('backend/evaluacion/RESULTADOS.md').replace(/\r\n/g, '\n').replace(/^#.*\n+/, '').replace(/^## /gm, '#### ').trim(),
     descripcionProblema,
     longitudDescripcion: descripcionProblema.length,
     organosDetectados: archivosOrganos.sort(),
@@ -168,6 +170,15 @@ export function construirReadme(analisis, { notasEquipo = '' } = {}) {
   const extrasBackend = (analisis.dependencias?.backend || []).filter(
     (d) => !baseBackend.some((b) => d.toLowerCase().startsWith(b))
   );
+  const seccionEvaluacion = analisis.evaluacion
+    ? `
+### Evaluación con datos públicos (fase 4)
+
+Mismas variantes, ahora con datasets públicos que el sistema nunca vio, sin LLM y reproducible (\`cd backend; .venv\\Scripts\\python -m evaluacion.descargar\` y luego \`python -m evaluacion\`).
+
+${analisis.evaluacion}
+`
+    : '';
   const lineaExtrasBackend =
     extrasBackend.length > 0 ? `\n  - Paquetes adicionales en \`backend/requirements.txt\`: \`${extrasBackend.join('`, `')}\`.` : '';
 
@@ -313,7 +324,7 @@ Si el usuario dice "eso es falso", el error **vacuna** a todo el sistema: se cre
 La comparación **B frente a C** aísla el valor diferencial de la comunicación entre órganos: sin sangre, los recuerdos sutiles del atacante siguen activos (6/8); con sangre, el contagio retroactivo los limpia por completo (0/8) y la consolidación reduce los tokens en un **66 %** respecto a la memoria plana.
 
 Desde consola: \`backend\\.venv\\Scripts\\python -m app.benchmark\`.
-
+${seccionEvaluacion}
 ---
 
 ## Arquitectura
@@ -359,6 +370,7 @@ En cumplimiento con las reglas de la competencia, declaramos todos los framework
   - \`Three.js\`, \`@react-three/fiber\`, \`@react-three/drei\` y \`@react-three/postprocessing\` (recreación procedural 3D del cuerpo humano, órganos, venas, partículas y shaders).
   - \`Zustand\` (gestión de estado reactivo sincronizado por WebSocket).
   - \`Lucide React\` y tipografías open-source \`Space Grotesk\` / \`JetBrains Mono\` (\`@fontsource\`).${lineaExtrasFrontend}
+- **Datasets públicos (solo evaluación, no se distribuyen):** \`deepset/prompt-injections\` (Hugging Face, Apache-2.0) y \`LoCoMo\` (snap-research, uso de investigación).
 - **3D:** \`Blender\` (preparación del modelo humano por script) y el modelo base \`human_body_anatomy.glb\`.
 - **Automatización y validación:**
   - Workflow propio de análisis y actualización documental (\`scripts/actualizar_readme.mjs\`) y suite de pruebas de integridad (\`scripts/test_readme.mjs\`).

@@ -195,8 +195,23 @@ def DIM() -> int:  # noqa: N802 (se mantiene el nombre histórico)
     return motor()[1]
 
 
+_cache: dict[tuple[str, str], np.ndarray] = {}
+_CACHE_MAX = 20000
+
+
 def embed(texto: str) -> np.ndarray:
-    return motor()[2](texto)
+    """Vector del texto, con caché: la búsqueda vuelve a comparar los mismos contextos en cada
+    pregunta y sin caché el coste crecía con el tamaño de la memoria (LoCoMo: 1,5 s por pregunta)."""
+    nombre, _, f = motor()
+    clave = (nombre, texto)
+    v = _cache.get(clave)
+    if v is None:
+        if len(_cache) >= _CACHE_MAX:
+            _cache.clear()
+        v = f(texto)
+        v.flags.writeable = False  # compartido: nadie debe modificarlo en sitio
+        _cache[clave] = v
+    return v
 
 
 def similitud_bruta(a: np.ndarray, b: np.ndarray) -> float:
