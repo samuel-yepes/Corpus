@@ -1,7 +1,7 @@
 ﻿// Vista "Base de datos": lo que está guardado de verdad en SQLite, en vivo.
 import { Fragment, useEffect, useState } from 'react'
 import { Database, Download } from 'lucide-react'
-import { api } from '../api'
+import { api, SERVIDOR } from '../api'
 
 const TABLAS = [
   { id: 'recuerdos', titulo: 'recuerdos', desc: 'Lo que el agente recuerda' },
@@ -146,7 +146,7 @@ export default function VistaDatos() {
         )}
         <div className="db-acciones">
           <button className="btn" onClick={() => setVerEsquema(!verEsquema)}>{verEsquema ? 'Ver datos' : 'Ver esquema SQL'}</button>
-          <a className="btn" href="/api/exportar" download><Download size={14} /> Exportar JSON</a>
+          <a className="btn" href={`${SERVIDOR}/api/exportar`} download><Download size={14} /> Exportar JSON</a>
         </div>
       </aside>
 

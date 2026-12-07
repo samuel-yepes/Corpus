@@ -1,6 +1,7 @@
 // La demo en una sola pantalla: historia a la izquierda, cuerpo en el centro, qué pasa y chat a la derecha.
 // Lo secundario (memoria, agentes, resultados, ajustes, ayuda) se abre en ventanas.
 import { lazy, Suspense, useState } from 'react'
+import { SERVIDOR } from '../api'
 import { useStore } from '../store'
 import Agentes from './Agentes'
 import Ajustes from './Ajustes'
@@ -34,7 +35,7 @@ export default function Demo() {
     <div className="demo2">
       <Guion guion={guion} />
       <div className="principal">
-        {!conectado && <p className="sin-conexion" role="status">Sin conexión con el servidor. Reintentando…</p>}
+        {!conectado && <p className="sin-conexion" role="status">{SERVIDOR ? 'Conectando con el servidor. Si estaba dormido, puede tardar un minuto…' : 'Sin conexión con el servidor. Reintentando…'}</p>}
         <Cabecera abrir={abrir} />
         <div className="escenario-demo">
           <main className="centro">

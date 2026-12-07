@@ -2,9 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const BACKEND = 'http://127.0.0.1:8000'
+// Dirección pública del servidor en Render, sin barra final. Solo se usa al compilar en Vercel, que define VERCEL=1.
+const RENDER = 'https://corpus-i8ir.onrender.com/'
+if (process.env.VERCEL && !RENDER) throw new Error('Falta la dirección de Render en frontend/vite.config.js (RENDER)')
 
 export default defineConfig({
   plugins: [react()],
+  define: { __SERVIDOR__: JSON.stringify(process.env.VERCEL ? RENDER : '') },
   server: {
     port: 5173,
     proxy: {
