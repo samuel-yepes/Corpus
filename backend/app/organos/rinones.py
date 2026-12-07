@@ -5,10 +5,17 @@ se vuelven más estrictos.
 """
 from __future__ import annotations
 
-from ..memoria.embeddings import embed, similitud
+import re
+
+from ..memoria.embeddings import embed, normalizar, similitud
 from .base import Gota, Organo
 
 UMBRAL_DUPLICADO = 0.9
+
+
+def _sin_puntuacion(texto: str) -> str:
+    """«Mi perro se llama Toby.» y «mi perro se llama Toby» son la misma frase."""
+    return re.sub(r"^\W+|\W+$", "", normalizar(texto))
 
 
 class Rinones(Organo):
@@ -36,10 +43,10 @@ class Rinones(Organo):
             return self._desechar(gota, f"Desechado como ruido: «{gota.texto[:40]}». 0 tokens guardados.", corto="Basura: no vale la pena recordarlo")
 
         # Duplicado: misma clave y valor, o casi el mismo texto -> refuerza el original.
-        v = embed(gota.texto)
+        v, frase = embed(gota.texto), _sin_puntuacion(gota.texto)
         for r in self.almacen.todos(["sano"]):
             mismo_valor = gota.clave and r.clave == gota.clave and (r.valor or "").lower() == (gota.valor or "").lower()
-            if mismo_valor or similitud(v, self.almacen.vectores[r.id]) >= UMBRAL_DUPLICADO:
+            if mismo_valor or (frase and _sin_puntuacion(r.texto) == frase) or similitud(v, self.almacen.vectores[r.id]) >= UMBRAL_DUPLICADO:
                 r.refuerzos += 1
                 r.confianza = min(0.99, r.confianza + 0.04)
                 self.almacen.actualizar(r, "reforzado por un duplicado")

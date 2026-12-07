@@ -1,4 +1,4 @@
-"""Guion de la demo: pasos preparados para no improvisar delante del jurado.
+"""Guion de la demo: pasos preparados que cuentan la historia de Ana.
 
 `envenenado=True` marca la verdad de laboratorio: permite contar cuánto veneno
 quedó activo en la memoria (no lo ve ningún órgano).

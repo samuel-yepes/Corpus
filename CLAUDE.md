@@ -4,7 +4,7 @@ Este repositorio implementa **ORGANISMO · Memoria viva para agentes de IA** (`b
 
 ## Regla obligatoria antes de hacer `git commit` o `git push`
 
-El archivo `README.md` se genera, sincroniza y valida automáticamente a partir del código fuente real y las reglas de la hackatón. **Nunca edites ni subas cambios que desincronicen o rompan `README.md`.**
+El archivo `README.md` se genera, sincroniza y valida automáticamente a partir del código fuente real y las reglas del repositorio. **Nunca edites ni subas cambios que desincronicen o rompan `README.md`.**
 
 Cada vez que agregues o modifiques archivos en `backend/` o `frontend/`, o antes de ejecutar `git commit` / `git push`:
 

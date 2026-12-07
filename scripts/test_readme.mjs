@@ -3,8 +3,8 @@
  * Suite de pruebas automatizadas para el workflow de actualización de README.md.
  *
  * Verifica que el análisis del proyecto y la generación/actualización de README.md
- * nunca rompan la estructura, los límites de caracteres, las palabras clave de la
- * hackatón, las métricas del benchmark ni el trabajo colaborativo cuando los
+ * nunca rompan la estructura, los límites de caracteres, las palabras clave,
+ * las métricas del benchmark ni el trabajo colaborativo cuando los
  * compañeros suban o modifiquen código desde Claude Code o Git.
  */
 

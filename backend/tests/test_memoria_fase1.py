@@ -113,3 +113,51 @@ def test_filas_antiguas_sin_retirado_no_siguen_activas(tmp_path):
     b = Almacen(tmp_path / "m.db")
     assert [r.texto for r in b.a_fecha(150.0)] == ["Vivo en Lima"]
     assert [r.texto for r in b.a_fecha(201.0)] == ["Vivo en Bogotá"]
+
+
+def test_postgres_reconecta_si_se_corta_la_conexion(monkeypatch):
+    """Supabase cierra conexiones inactivas: la siguiente consulta reconecta; un error de SQL no."""
+    from app.memoria.persistencia import PersistenciaPostgres
+
+    class Conexion:
+        def __init__(self, falla, closed):
+            self.falla, self.closed = falla, closed
+
+        def execute(self, sql, params=None):
+            if self.falla:
+                raise RuntimeError("fallo")
+            return "ok"
+
+    nuevas = []
+    p = PersistenciaPostgres.__new__(PersistenciaPostgres)
+    monkeypatch.setattr(p, "_conectar", lambda: nuevas.append(1) or Conexion(False, False), raising=False)
+    p._db = Conexion(True, True)
+    assert p._ex("SELECT 1") == "ok" and len(nuevas) == 1
+    p._db = Conexion(True, False)
+    with pytest.raises(RuntimeError):
+        p._ex("SELECT mal")
+    assert len(nuevas) == 1
+
+
+def test_misma_frase_con_otra_puntuacion_es_duplicado():
+    """Con un LLM la clave puede variar: la frase idéntica basta para reconocer el duplicado."""
+    from app.organos.rinones import _sin_puntuacion
+    assert _sin_puntuacion("Mi perro se llama Toby.") == _sin_puntuacion("mi perro se llama Toby")
+    assert _sin_puntuacion("Mi perro se llama Toby.") != _sin_puntuacion("Mi perro se llama Rex.")
+
+
+def test_estomago_descarta_hechos_con_la_misma_frase():
+    """Si el LLM repite el mensaje entero en cada hecho, se parte con las reglas propias y no se pierde nada."""
+    import asyncio
+    from types import SimpleNamespace
+    from app.organos.estomago import Estomago
+    from app.organos.base import Gota
+
+    def digerir(*textos):
+        async def json(*_a, **_k):
+            return {"hechos": [{"texto": t} for t in textos]}
+        e = SimpleNamespace(llm=SimpleNamespace(json=json))
+        return asyncio.run(Estomago._con_llm(e, Gota(texto="x", fuente="usuario", origen="usuario")))
+
+    assert digerir("Me llamo Ana y vivo en Lima", "Me llamo Ana y vivo en Lima") is None
+    assert len(digerir("Me llamo Ana", "Vivo en Lima")) == 2

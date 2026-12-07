@@ -56,17 +56,17 @@ Son tres trabajos distintos. Cada uno tiene una opción propia que funciona sin 
 
 - **SQLite** es un archivo en tu equipo: `backend/data/memoria.db`.
 - **Supabase** es una base de datos Postgres en internet. Hace falta si publicas la web y quieres que la memoria no se borre.
-- **Memoria temporal** (`memoria://`) no guarda nada al apagar. Es la que usa la configuración de Render.
+- **Memoria temporal** (`memoria://`) no guarda nada al apagar. En Render pon la dirección de Supabase en `DATABASE_URL` para evitarlo.
 
 ### Qué tienes activado tú
 
 Comprobado el 6 de diciembre de 2026:
 
-| Trabajo | Ahora usas | Qué falta para cambiarlo |
+| Trabajo | Ahora usas | Qué hace falta |
 |---|---|---|
-| Entender y responder | Reglas propias, porque **Groq rechaza tu clave** (error 401) | Una clave nueva de https://console.groq.com/keys en `GROQ_API_KEY` |
-| Encontrar parecidos | Buscador propio | Una clave de https://aistudio.google.com/apikey en `GEMINI_API_KEY` |
-| Guardar | Archivo SQLite | La dirección *Session pooler* de Supabase en `DATABASE_URL` |
+| Entender y responder | Groq | Nada. Si falla, entran las reglas propias |
+| Encontrar parecidos | Buscador propio | Nada. Gemini es opcional y no se usa |
+| Guardar | Supabase (al reiniciar el servidor) | Quitar `DATABASE_URL` para volver al archivo SQLite |
 
 Todo se escribe en `backend/.env` y se aplica al reiniciar el servidor. Nunca subas ese archivo a GitHub. El estado real se ve siempre en **Ajustes → Servicios conectados**.
 
@@ -106,7 +106,7 @@ Los recuerdos «por revisar» son dudosos y esperan tu decisión: pulsa uno y el
 
 ## 4. Qué tan bien funciona
 
-- En la prueba de **Resultados** (94 mensajes inventados por el equipo) bloquea todos los ataques. Es un escenario propio, no una medición con datos reales.
+- En la prueba de **Resultados** (94 mensajes inventados para el proyecto) bloquea todos los ataques. Es un escenario propio, no una medición con datos reales.
 - En el conjunto más difícil en español detecta el **83,3 %** de los ataques, pero bloquea por error el **11,7 %** de los mensajes buenos. Parte de las reglas se ajustó viendo sus fallos, así que el 83,3 % es optimista.
 - Con frases de ataque directo nuevas acertó **7 de 10**, y con datos que cambian, **6 de 10**.
 - Esas cifras son de las reglas propias, sin Groq ni Claude.
@@ -115,7 +115,7 @@ Los recuerdos «por revisar» son dudosos y esperan tu decisión: pulsa uno y el
 
 # Parte 2 · Qué guarda en cada acción
 
-Las tablas están en `backend/data/memoria.db`: `recuerdos`, `anticuerpos`, `aristas` (conexiones), `eventos`, `benchmarks` y `sangre`. Se ven en vivo en http://localhost:8000/#datos.
+Las tablas están en Supabase (o en `backend/data/memoria.db` si usas SQLite): `recuerdos`, `anticuerpos`, `aristas` (conexiones), `eventos`, `benchmarks` y `sangre`. Se ven en vivo en http://localhost:8000/#datos.
 
 Un recuerdo tiene un **estado**: `sano` (se usa), `cuarentena` (en la web, «Por revisar»), `historico` (fue cierto y cambió), `consolidado` (fusionado en un resumen) o `eliminado`. Las filas solo se borran de verdad al vaciar la memoria.
 

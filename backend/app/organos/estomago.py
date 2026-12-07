@@ -7,9 +7,11 @@ from .base import Gota, Organo
 SISTEMA = """Eres el estómago de un sistema de memoria para agentes de IA.
 Divide el texto en hechos atómicos y autocontenidos (en español, tercera persona
 si habla el usuario: "El usuario vive en Bogotá"). Para cada hecho indica:
+- texto: solo ese hecho, nunca el mensaje entero repetido en varios hechos.
 - clave: atributo único si lo hay (nombre, edad, ubicacion, trabajo, alergia,
   mascota:<tipo>, relacion:<tipo>, favorito:<tipo>, preferencia, presupuesto, banco)
-  o "" si no aplica.
+  o "" si no aplica. <tipo> es la especie o el vínculo: en "mi perro se llama Toby",
+  clave "mascota:perro" y valor "Toby".
 - valor: el valor del atributo o "".
 - categoria: una de identidad, ubicacion, trabajo, relaciones, gustos, salud,
   agenda, finanzas, seguridad, conocimiento, otros.
@@ -76,6 +78,9 @@ class Estomago(Organo):
         r = await self.llm.json(SISTEMA, f"Texto (dicho por {quien}):\n{gota.texto}", SCHEMA)
         if not r or not r.get("hechos"):
             return None
+        textos = [h["texto"].strip().lower() for h in r["hechos"]]
+        if len(set(textos)) < len(textos):
+            return None  # repitió la misma frase en varios hechos: se confundirían con duplicados; parte el modo local
         return r["hechos"]
 
     def _local(self, gota: Gota) -> list[dict]:

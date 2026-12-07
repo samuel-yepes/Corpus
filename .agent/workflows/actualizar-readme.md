@@ -1,10 +1,10 @@
 ---
-description: Analiza el código fuente de Corpus (ORGANISMO), actualiza README.md con las métricas y criterios de la hackatón y ejecuta los tests de integridad del README.
+description: Analiza el código fuente de Corpus (ORGANISMO), actualiza README.md con las métricas y reglas del repositorio y ejecuta los tests de integridad del README.
 ---
 
 # Workflow de análisis y actualización automática de `README.md`
 
-Este workflow mantiene `README.md` sincronizado automáticamente con el código fuente (`backend/` y `frontend/`) y con los entregables obligatorios de la hackatón, validando con pruebas automatizadas que la estructura nunca se rompa.
+Este workflow mantiene `README.md` sincronizado automáticamente con el código fuente (`backend/` y `frontend/`) y con las reglas del repositorio, validando con pruebas automatizadas que la estructura nunca se rompa.
 
 ## Pasos
 

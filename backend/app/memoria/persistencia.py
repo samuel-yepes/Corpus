@@ -186,15 +186,26 @@ class PersistenciaPostgres(PersistenciaNula):
     """Postgres (p. ej. Supabase) con la extensión pgvector para los embeddings."""
 
     def __init__(self, url: str):
-        import psycopg  # dependencia opcional: solo hace falta si se usa Postgres
-        from psycopg.rows import dict_row
         self._url = url
-        self._db = psycopg.connect(url, autocommit=True, row_factory=dict_row, connect_timeout=10)
+        self._db = self._conectar()
         self.motor = "PostgreSQL " + self._db.info.parameter_status("server_version").split()[0] + " + pgvector"
         self._dim = 0
 
+    def _conectar(self):
+        import psycopg  # dependencia opcional: solo hace falta si se usa Postgres
+        from psycopg.rows import dict_row
+        return psycopg.connect(self._url, autocommit=True, row_factory=dict_row, connect_timeout=10,
+                               keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3)
+
     def _ex(self, sql: str, params: Any = None):
-        return self._db.execute(sql, params)
+        """Ejecuta; si el servidor cortó la conexión (p. ej. por inactividad), reconecta y reintenta una vez."""
+        try:
+            return self._db.execute(sql, params)
+        except Exception:
+            if not self._db.closed:
+                raise  # error de la consulta, no de la conexión
+            self._db = self._conectar()
+            return self._db.execute(sql, params)
 
     def preparar(self, cls_recuerdo, cls_anticuerpo, dim: int) -> None:
         self._dim = dim
@@ -202,7 +213,8 @@ class PersistenciaPostgres(PersistenciaNula):
         for tabla, cls in (("recuerdos", cls_recuerdo), ("anticuerpos", cls_anticuerpo)):
             self._ex(f"CREATE TABLE IF NOT EXISTS {tabla} (id TEXT PRIMARY KEY)")
             existentes = {f["column_name"]: f for f in self._ex(
-                "SELECT column_name, udt_name FROM information_schema.columns WHERE table_name = %s", (tabla,))}
+                "SELECT column_name, udt_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = %s", (tabla,))}
             for nombre, tipo in {**columnas(cls, _TIPOS_PG), "embedding": f"vector({dim})"}.items():
                 if nombre not in existentes:
                     self._ex(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}")
@@ -224,6 +236,11 @@ class PersistenciaPostgres(PersistenciaNula):
                  "refuerzo DOUBLE PRECISION, usos INTEGER, actualizado DOUBLE PRECISION)")
         self._ex("CREATE INDEX IF NOT EXISTS idx_aristas_a ON aristas(a)")
         self._ex("CREATE INDEX IF NOT EXISTS idx_aristas_b ON aristas(b)")
+        # Supabase publica las tablas en su API: con RLS y sin políticas, la clave pública no puede leer ni escribir.
+        # El servidor entra como dueño de las tablas, así que no le afecta.
+        for t in TABLAS:
+            if not self._ex("SELECT relrowsecurity AS si FROM pg_class WHERE oid = %s::regclass", (t,)).fetchone()["si"]:
+                self._ex(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
 
     def cargar(self):
         def filas(tabla):
@@ -294,7 +311,7 @@ class PersistenciaPostgres(PersistenciaNula):
     def info(self):
         conteo = {t: self._ex(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in TABLAS}
         esquema = {t: [{"columna": f["column_name"], "tipo": f["data_type"]} for f in self._ex(
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = %s ORDER BY ordinal_position",
+            "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = %s ORDER BY ordinal_position",
             (t,))] for t in TABLAS}
         estados = {f["estado"]: f["n"] for f in self._ex("SELECT estado, COUNT(*) AS n FROM recuerdos GROUP BY estado")}
         return {"motor": self.motor, "archivo": self._url.split("@")[-1], "conteo": conteo, "esquema": esquema,

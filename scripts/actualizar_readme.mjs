@@ -11,7 +11,7 @@
  *      dentro del bloque <!-- EQUIPO_NOTAS_START --> ... <!-- EQUIPO_NOTAS_END -->.
  *    - Respeta el formato de saltos de línea (CRLF en Windows / LF en Linux) del
  *      archivo existente para no generar diffs falsos ni conflictos de Git.
- *    - Valida todas las reglas de la hackatón antes de guardar.
+ *    - Valida todas las reglas del README antes de guardar.
  */
 
 import fs from 'node:fs';

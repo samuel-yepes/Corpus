@@ -20,7 +20,7 @@ function servicios(s) {
           : 'Funciona sin internet. Para respuestas más naturales, añade GROQ_API_KEY en backend/.env.' },
     { Ico: Search, t: 'Encontrar recuerdos parecidos', ahora: s.embeddings.includes('gemini') ? 'Gemini' : s.embeddings.startsWith('lex') ? 'Buscador propio' : s.embeddings, tono: 'ok',
       que: 'Compara frases para saber qué recuerdo responde a cada pregunta.',
-      nota: s.embeddings.includes('gemini') ? 'Compara por significado.' : 'Compara sobre todo por palabras. Para comparar por significado, añade GEMINI_API_KEY en backend/.env.' },
+      nota: s.embeddings.includes('gemini') ? 'Compara por significado.' : 'Compara sobre todo por palabras. No necesita claves.' },
     { Ico: Database, t: 'Guardar la memoria', ahora: pg ? 'Postgres (Supabase)' : ram ? 'Memoria temporal' : 'Archivo SQLite', tono: ram ? 'alerta' : 'ok',
       que: 'Donde quedan los recuerdos aunque cierres la web.',
       nota: pg ? 'Está en la nube.' : ram ? 'Se borra al apagar el servidor.' : 'Está en este equipo. Para usar Supabase, añade DATABASE_URL en backend/.env.' },

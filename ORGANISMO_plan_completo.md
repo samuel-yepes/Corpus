@@ -268,9 +268,8 @@ Hugging Face Spaces ya no da contenedores Docker gratis (exige PRO), así que se
 un solo servicio sirve la web y la API. Se duerme tras 15 min sin visitas y no conserva archivos.
 
 1. Subir los cambios a GitHub.
-2. En render.com: New → Blueprint → elegir el repositorio.
-3. Pegar `GROQ_API_KEY` cuando la pida.
-4. Opcional: cambiar `DATABASE_URL` por la de Supabase para que la memoria no se borre.
+2. En render.com: New → Web Service → elegir el repositorio, con Docker, rama `main`, plan Free y comprobación `/api/salud`.
+3. Añadir las variables `GROQ_API_KEY` y `DATABASE_URL` (Supabase, *Session pooler*, para que la memoria no se borre).
 
 Ojo: todos los visitantes comparten la misma memoria.
 
